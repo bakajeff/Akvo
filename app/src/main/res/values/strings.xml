@@ -45,6 +45,7 @@
     <string name="add_water_failed">Water couldn’t be added. Please try again.</string>
     <string name="dismiss">Dismiss</string>
     <string name="today_entries">Today’s entries</string>
+    <string name="view_history">View history</string>
     <string name="no_entries_today">No water logged yet.</string>
     <string name="entry_amount">%1$d ml</string>
     <string name="reminders_title">Reminders</string>
@@ -60,4 +61,22 @@
     <string name="notification_text">Drink %1$d ml to keep up with today’s plan.</string>
     <string name="notification_action_drank">Drank</string>
     <string name="notification_action_snooze">Snooze</string>
+    <string name="history_title">History</string>
+    <string name="history_back">Back</string>
+    <string name="history_today">Today</string>
+    <string name="history_total">Total</string>
+    <string name="history_total_amount">%1$d ml</string>
+    <string name="history_entries_title">Entries</string>
+    <string name="history_entry_amount">%1$d ml</string>
+    <string name="history_empty_title">No entries</string>
+    <string name="history_empty_message">No water was logged on this day.</string>
+    <string name="history_delete_action">Delete</string>
+    <string name="history_delete_title">Delete entry?</string>
+    <string name="history_delete_message">Remove the %1$d ml entry? This cannot be undone.</string>
+    <string name="history_delete_confirm">Delete</string>
+    <string name="history_delete_cancel">Cancel</string>
+    <string name="history_delete_failed">The entry couldn’t be deleted. Please try again.</string>
+    <string name="history_previous_day_description">Previous day</string>
+    <string name="history_next_day_description">Next day</string>
+    <string name="history_delete_description">Delete %1$d ml entry</string>
 </resources>

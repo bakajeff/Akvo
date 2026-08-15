@@ -72,6 +72,7 @@ fun HomeRoute(
     settingsRepository: SettingsRepository,
     timeZoneProvider: TimeZoneProvider,
     notificationPermissionChecker: AndroidNotificationPermissionChecker,
+    onOpenHistory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val homeViewModel: HomeViewModel = viewModel {
@@ -102,6 +103,7 @@ fun HomeRoute(
             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         },
         onDismissReminderError = homeViewModel::dismissReminderError,
+        onOpenHistory = onOpenHistory,
         modifier = modifier,
     )
 }
@@ -115,6 +117,7 @@ fun HomeScreen(
     onSetRemindersEnabled: (Boolean) -> Unit = {},
     onRequestNotificationPermission: () -> Unit = {},
     onDismissReminderError: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -135,6 +138,7 @@ fun HomeScreen(
                 onSetRemindersEnabled = onSetRemindersEnabled,
                 onRequestNotificationPermission = onRequestNotificationPermission,
                 onDismissReminderError = onDismissReminderError,
+                onOpenHistory = onOpenHistory,
             )
         }
     }
@@ -149,6 +153,7 @@ private fun HomeContent(
     onSetRemindersEnabled: (Boolean) -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onDismissReminderError: () -> Unit,
+    onOpenHistory: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -158,11 +163,20 @@ private fun HomeContent(
             .padding(horizontal = 24.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Text(
-            text = stringResource(R.string.home_title),
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.SemiBold,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.home_title),
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            TextButton(onClick = onOpenHistory) {
+                Text(stringResource(R.string.view_history))
+            }
+        }
         ProgressCard(state)
         if (state.addError) ErrorCard(onDismissError)
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

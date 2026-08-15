@@ -1,5 +1,6 @@
 package com.probablyworks.Akvo.ui.app
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -7,6 +8,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -21,6 +25,7 @@ import com.probablyworks.Akvo.domain.service.Clock
 import com.probablyworks.Akvo.domain.service.HydrationPlanningEngine
 import com.probablyworks.Akvo.domain.service.TimeZoneProvider
 import com.probablyworks.Akvo.ui.home.HomeRoute
+import com.probablyworks.Akvo.ui.history.HistoryRoute
 import com.probablyworks.Akvo.ui.onboarding.OnboardingRoute
 
 @Composable
@@ -36,6 +41,11 @@ fun AkvoApp(
 ) {
     val rootViewModel: RootViewModel = viewModel { RootViewModel(settingsRepository) }
     val state by rootViewModel.uiState.collectAsStateWithLifecycle()
+    var destination by rememberSaveable { mutableStateOf(AppDestination.Home) }
+
+    BackHandler(enabled = destination == AppDestination.History) {
+        destination = AppDestination.Home
+    }
 
     when (state) {
         AppStartUiState.Loading -> AppLoadingScreen(modifier = modifier)
@@ -44,17 +54,32 @@ fun AkvoApp(
             settingsRepository = settingsRepository,
             modifier = modifier,
         )
-        is AppStartUiState.Ready -> HomeRoute(
-            addHydrationEntry = addHydrationEntry,
-            clock = clock,
-            hydrationRepository = hydrationRepository,
-            hydrationPlanningEngine = hydrationPlanningEngine,
-            settingsRepository = settingsRepository,
-            timeZoneProvider = timeZoneProvider,
-            notificationPermissionChecker = notificationPermissionChecker,
-            modifier = modifier,
-        )
+        is AppStartUiState.Ready -> when (destination) {
+            AppDestination.Home -> HomeRoute(
+                addHydrationEntry = addHydrationEntry,
+                clock = clock,
+                hydrationRepository = hydrationRepository,
+                hydrationPlanningEngine = hydrationPlanningEngine,
+                settingsRepository = settingsRepository,
+                timeZoneProvider = timeZoneProvider,
+                notificationPermissionChecker = notificationPermissionChecker,
+                onOpenHistory = { destination = AppDestination.History },
+                modifier = modifier,
+            )
+            AppDestination.History -> HistoryRoute(
+                hydrationRepository = hydrationRepository,
+                clock = clock,
+                timeZoneProvider = timeZoneProvider,
+                onBack = { destination = AppDestination.Home },
+                modifier = modifier,
+            )
+        }
     }
+}
+
+private enum class AppDestination {
+    Home,
+    History,
 }
 
 @Composable

@@ -14,8 +14,10 @@ class FakeHydrationRepository(
 ) : HydrationRepository {
     private val entries = MutableStateFlow(initialEntries)
     var addError: Throwable? = null
+    var deleteError: Throwable? = null
     var addGate: CompletableDeferred<Unit>? = null
     val addedEntries = mutableListOf<HydrationEntry>()
+    val deletedIds = mutableListOf<UUID>()
     private val processedReminderIds = mutableSetOf<String>()
     var observedRange: Pair<Instant, Instant>? = null
         private set
@@ -52,6 +54,8 @@ class FakeHydrationRepository(
     }
 
     override suspend fun deleteEntry(id: UUID) {
+        deleteError?.let { throw it }
+        deletedIds += id
         entries.value = entries.value.filterNot { it.id == id }
     }
 
