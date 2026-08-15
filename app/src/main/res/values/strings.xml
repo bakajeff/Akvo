@@ -1,4 +1,33 @@
 <resources>
     <string name="app_name">Akvo</string>
-    <string name="home_preparing_message">Seu lembrete de hidratação está sendo preparado.</string>
+    <string name="onboarding_title">Set up your hydration</string>
+    <string name="onboarding_subtitle">Spread your goal throughout your daily routine.</string>
+    <string name="daily_goal_section_title">Daily goal</string>
+    <string name="daily_goal_label">Water amount</string>
+    <string name="daily_goal_suffix">ml</string>
+    <string name="daily_goal_support">You define the goal. Akvo only organizes the schedule.</string>
+    <string name="routine_section_title">Your routine</string>
+    <string name="routine_start">Routine starts</string>
+    <string name="routine_end">Routine ends</string>
+    <string name="time_value_description">%1$s, %2$s</string>
+    <string name="generate_plan">View suggested plan</string>
+    <string name="validation_invalid_goal">Enter a valid daily goal in milliliters.</string>
+    <string name="validation_invalid_routine">The end time must be after the start time.</string>
+    <string name="suggested_plan_title">Suggested plan</string>
+    <string name="suggested_dose">%1$d ml per serving</string>
+    <plurals name="dose_count">
+        <item quantity="one">%1$d serving</item>
+        <item quantity="other">%1$d servings</item>
+    </plurals>
+    <string name="interval_hours">Approximately every %1$d hr</string>
+    <string name="interval_hours_minutes">Approximately every %1$d hr %2$d min</string>
+    <string name="interval_minutes">Approximately every %1$d min</string>
+    <string name="interval_less_than_minute">Approximate interval under 1 min</string>
+    <string name="reminder_amount">%1$d ml</string>
+    <string name="confirm_plan">Use this plan</string>
+    <string name="time_picker_confirm">Confirm</string>
+    <string name="time_picker_cancel">Cancel</string>
+    <string name="completed_title">You’re all set</string>
+    <string name="completed_message">Your hydration plan has been configured.</string>
+    <string name="completed_support">Persistence and reminders will be added in the next steps.</string>
 </resources>
