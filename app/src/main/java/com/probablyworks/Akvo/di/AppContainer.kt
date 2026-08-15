@@ -9,8 +9,11 @@ import com.probablyworks.Akvo.application.SystemTimeZoneProvider
 import com.probablyworks.Akvo.application.ReminderCoordinator
 import com.probablyworks.Akvo.application.ReminderScheduleCalculator
 import com.probablyworks.Akvo.application.ReminderCoordinatingSettingsRepository
+import com.probablyworks.Akvo.application.RecordReminderConsumption
+import com.probablyworks.Akvo.application.SnoozeHydrationReminder
 import com.probablyworks.Akvo.data.hydration.AkvoDatabase
 import com.probablyworks.Akvo.data.hydration.RoomHydrationRepository
+import com.probablyworks.Akvo.data.hydration.Migration1To2
 import com.probablyworks.Akvo.data.settings.DataStoreSettingsRepository
 import com.probablyworks.Akvo.data.settings.createSettingsDataStore
 import com.probablyworks.Akvo.data.reminder.AndroidNotificationPermissionChecker
@@ -46,7 +49,7 @@ class AppContainer(context: Context) {
         context = context,
         klass = AkvoDatabase::class.java,
         name = "akvo.db",
-    ).build()
+    ).addMigrations(Migration1To2).build()
     val hydrationRepository: HydrationRepository = RoomHydrationRepository(
         hydrationEntryDao = database.hydrationEntryDao(),
     )
@@ -55,6 +58,7 @@ class AppContainer(context: Context) {
         clock = clock,
         idGenerator = idGenerator,
     )
+    val recordReminderConsumption = RecordReminderConsumption(addHydrationEntry)
     private val dataStoreSettingsRepository: SettingsRepository = DataStoreSettingsRepository(
         dataStore = createSettingsDataStore(context),
         hydrationPlanningEngine = hydrationPlanningEngine,
@@ -62,5 +66,10 @@ class AppContainer(context: Context) {
     val settingsRepository: SettingsRepository = ReminderCoordinatingSettingsRepository(
         delegate = dataStoreSettingsRepository,
         reminderCoordinator = reminderCoordinator,
+    )
+    val snoozeHydrationReminder = SnoozeHydrationReminder(
+        reminderScheduler,
+        clock,
+        settingsRepository,
     )
 }

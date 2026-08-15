@@ -16,6 +16,7 @@ class FakeHydrationRepository(
     var addError: Throwable? = null
     var addGate: CompletableDeferred<Unit>? = null
     val addedEntries = mutableListOf<HydrationEntry>()
+    private val processedReminderIds = mutableSetOf<String>()
     var observedRange: Pair<Instant, Instant>? = null
         private set
 
@@ -36,6 +37,18 @@ class FakeHydrationRepository(
         addError?.let { throw it }
         addedEntries += entry
         entries.value += entry
+    }
+
+    override suspend fun addEntryFromReminder(
+        entry: HydrationEntry,
+        reminderId: String,
+    ): Boolean {
+        addGate?.await()
+        addError?.let { throw it }
+        if (!processedReminderIds.add(reminderId)) return false
+        addedEntries += entry
+        entries.value += entry
+        return true
     }
 
     override suspend fun deleteEntry(id: UUID) {

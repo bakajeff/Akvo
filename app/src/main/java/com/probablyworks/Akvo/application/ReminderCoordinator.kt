@@ -15,4 +15,12 @@ class ReminderCoordinator(
             reminderScheduler.cancelAll()
         }
     }
+
+    suspend fun refresh(settings: HydrationSettings) {
+        if (settings.notificationsEnabled) {
+            reminderScheduler.refreshSchedule(hydrationPlanningEngine.createPlan(settings))
+        } else {
+            reminderScheduler.cancelAll()
+        }
+    }
 }

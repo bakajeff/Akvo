@@ -12,5 +12,6 @@ interface HydrationRepository {
     ): Flow<List<HydrationEntry>>
 
     suspend fun addEntry(entry: HydrationEntry)
+    suspend fun addEntryFromReminder(entry: HydrationEntry, reminderId: String): Boolean
     suspend fun deleteEntry(id: UUID)
 }

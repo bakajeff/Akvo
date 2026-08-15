@@ -22,6 +22,9 @@ interface HydrationEntryDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entry: HydrationEntryEntity)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertFromReminder(entry: HydrationEntryEntity): Long
+
     @Query("DELETE FROM hydration_entries WHERE id = :id")
     suspend fun deleteById(id: String)
 }

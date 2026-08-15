@@ -19,7 +19,17 @@ class RoomHydrationRepository(
     ).map { entries -> entries.map(HydrationEntryEntity::toDomain) }
 
     override suspend fun addEntry(entry: HydrationEntry) {
-        hydrationEntryDao.insert(entry.toEntity())
+        hydrationEntryDao.insert(entry.toEntity(sourceReminderId = null))
+    }
+
+    override suspend fun addEntryFromReminder(
+        entry: HydrationEntry,
+        reminderId: String,
+    ): Boolean {
+        require(reminderId.isNotBlank()) { "Reminder ID must not be blank." }
+        return hydrationEntryDao.insertFromReminder(
+            entry.toEntity(sourceReminderId = reminderId),
+        ) != InsertConflict
     }
 
     override suspend fun deleteEntry(id: UUID) {
@@ -27,10 +37,11 @@ class RoomHydrationRepository(
     }
 }
 
-private fun HydrationEntry.toEntity() = HydrationEntryEntity(
+private fun HydrationEntry.toEntity(sourceReminderId: String?) = HydrationEntryEntity(
     id = id.toString(),
     amountMl = amountMl,
     consumedAtEpochMillis = consumedAt.toEpochMilli(),
+    sourceReminderId = sourceReminderId,
 )
 
 private fun HydrationEntryEntity.toDomain() = HydrationEntry(
@@ -38,3 +49,5 @@ private fun HydrationEntryEntity.toDomain() = HydrationEntry(
     amountMl = amountMl,
     consumedAt = Instant.ofEpochMilli(consumedAtEpochMillis),
 )
+
+private const val InsertConflict = -1L

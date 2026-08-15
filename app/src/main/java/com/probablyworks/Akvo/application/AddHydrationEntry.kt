@@ -19,4 +19,16 @@ class AddHydrationEntry(
         hydrationRepository.addEntry(entry)
         return entry
     }
+
+    suspend fun fromReminder(amountMl: Int, reminderId: String): HydrationEntry? {
+        require(reminderId.isNotBlank()) { "Reminder ID must not be blank." }
+        val entry = HydrationEntry(
+            id = idGenerator.newId(),
+            amountMl = amountMl,
+            consumedAt = clock.now(),
+        )
+        return entry.takeIf {
+            hydrationRepository.addEntryFromReminder(entry, reminderId)
+        }
+    }
 }

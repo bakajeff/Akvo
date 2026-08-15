@@ -7,6 +7,9 @@ import com.probablyworks.Akvo.domain.model.HydrationEntry
 import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -77,6 +80,52 @@ class RoomHydrationRepositoryTest {
             Instant.parse("2026-08-16T00:00:00Z"),
         ).first()
         assertEquals(listOf(kept), result)
+    }
+
+    @Test
+    fun sameReminderOccurrenceIsInsertedOnlyOnce() = runTest {
+        val first = entry(300, "2026-08-15T17:12:00Z", 1)
+        val duplicate = entry(300, "2026-08-15T17:12:01Z", 2)
+
+        assertEquals(true, repository.addEntryFromReminder(first, "R1"))
+        assertEquals(false, repository.addEntryFromReminder(duplicate, "R1"))
+
+        val result = repository.observeEntriesBetween(
+            Instant.parse("2026-08-15T00:00:00Z"),
+            Instant.parse("2026-08-16T00:00:00Z"),
+        ).first()
+        assertEquals(listOf(first), result)
+    }
+
+    @Test
+    fun concurrentDuplicateReminderActionsProduceOneEntry() = runTest {
+        val results = coroutineScope {
+            listOf(
+                entry(300, "2026-08-15T17:12:00Z", 1),
+                entry(300, "2026-08-15T17:12:01Z", 2),
+            ).map { candidate ->
+                async { repository.addEntryFromReminder(candidate, "R1") }
+            }.awaitAll()
+        }
+
+        assertEquals(1, results.count { it })
+        val entries = repository.observeEntriesBetween(
+            Instant.parse("2026-08-15T00:00:00Z"),
+            Instant.parse("2026-08-16T00:00:00Z"),
+        ).first()
+        assertEquals(1, entries.size)
+    }
+
+    @Test
+    fun manualEntriesAreNotDeduplicated() = runTest {
+        repository.addEntry(entry(300, "2026-08-15T17:12:00Z", 1))
+        repository.addEntry(entry(300, "2026-08-15T17:12:00Z", 2))
+
+        val entries = repository.observeEntriesBetween(
+            Instant.parse("2026-08-15T00:00:00Z"),
+            Instant.parse("2026-08-16T00:00:00Z"),
+        ).first()
+        assertEquals(2, entries.size)
     }
 
     private fun entry(amount: Int, instant: String, id: Long) = HydrationEntry(

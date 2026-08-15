@@ -38,6 +38,34 @@ class ReminderCoordinatorTest {
         assertEquals(listOf(2400, 2500), scheduler.receivedSchedules.map { it.dailyGoalMl })
     }
 
+    @Test
+    fun `refresh updates main schedule without cancelling one offs`() = runTest {
+        scheduler.scheduleOneOff("R1:snooze", 300, java.time.Instant.parse("2026-08-15T17:15:00Z"))
+
+        coordinator.refresh(settings(enabled = true))
+
+        assertEquals(1, scheduler.refreshedSchedules.size)
+        assertEquals(1, scheduler.oneOffReminders.size)
+    }
+
+    @Test
+    fun `replacing settings cancels pending one offs`() = runTest {
+        scheduler.scheduleOneOff("R1:snooze", 300, java.time.Instant.parse("2026-08-15T17:15:00Z"))
+
+        coordinator.reconcile(settings(enabled = true))
+
+        assertEquals(emptyList<Any>(), scheduler.oneOffReminders)
+    }
+
+    @Test
+    fun `disabling reminders cancels pending one offs`() = runTest {
+        scheduler.scheduleOneOff("R1:snooze", 300, java.time.Instant.parse("2026-08-15T17:15:00Z"))
+
+        coordinator.reconcile(settings(enabled = false))
+
+        assertEquals(emptyList<Any>(), scheduler.oneOffReminders)
+    }
+
     private fun settings(
         goalMl: Int = 2400,
         enabled: Boolean,

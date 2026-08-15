@@ -28,6 +28,9 @@
             android:name=".data.reminder.HydrationReminderReceiver"
             android:exported="false" />
         <receiver
+            android:name=".data.reminder.HydrationActionReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".data.reminder.ReminderRestoreReceiver"
             android:enabled="true"
             android:exported="true">

@@ -11,3 +11,12 @@ internal suspend fun restoreReminderSchedule(appContainer: AppContainer) {
         appContainer.reminderCoordinator.reconcile(settings)
     }
 }
+
+internal suspend fun refreshReminderSchedule(appContainer: AppContainer) {
+    val settings = appContainer.settingsRepository.observeSettings().first() ?: return
+    if (settings.notificationsEnabled && !appContainer.notificationPermissionChecker.isGranted()) {
+        appContainer.settingsRepository.setNotificationsEnabled(false)
+    } else {
+        appContainer.reminderCoordinator.refresh(settings)
+    }
+}

@@ -58,4 +58,6 @@
     <string name="notification_channel_description">Reminders to drink water throughout the day.</string>
     <string name="notification_title">Time to drink water</string>
     <string name="notification_text">Drink %1$d ml to keep up with today’s plan.</string>
+    <string name="notification_action_drank">Drank</string>
+    <string name="notification_action_snooze">Snooze</string>
 </resources>
