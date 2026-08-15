@@ -2,58 +2,99 @@ package com.probablyworks.Akvo.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.probablyworks.Akvo.R
+import com.probablyworks.Akvo.application.AddHydrationEntry
+import com.probablyworks.Akvo.domain.model.HydrationEntry
 import com.probablyworks.Akvo.domain.model.HydrationPlan
 import com.probablyworks.Akvo.domain.model.HydrationReminder
 import com.probablyworks.Akvo.domain.model.HydrationSettings
+import com.probablyworks.Akvo.domain.repository.HydrationRepository
 import com.probablyworks.Akvo.domain.repository.SettingsRepository
+import com.probablyworks.Akvo.domain.service.Clock
 import com.probablyworks.Akvo.domain.service.HydrationPlanningEngine
+import com.probablyworks.Akvo.domain.service.TimeZoneProvider
 import com.probablyworks.Akvo.ui.design.WaterTheme
 import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.UUID
+import kotlin.math.roundToInt
 
 @Composable
 fun HomeRoute(
+    addHydrationEntry: AddHydrationEntry,
+    clock: Clock,
+    hydrationRepository: HydrationRepository,
     hydrationPlanningEngine: HydrationPlanningEngine,
     settingsRepository: SettingsRepository,
+    timeZoneProvider: TimeZoneProvider,
     modifier: Modifier = Modifier,
 ) {
     val homeViewModel: HomeViewModel = viewModel {
-        HomeViewModel(settingsRepository, hydrationPlanningEngine)
+        HomeViewModel(
+            settingsRepository = settingsRepository,
+            hydrationRepository = hydrationRepository,
+            hydrationPlanningEngine = hydrationPlanningEngine,
+            addHydrationEntry = addHydrationEntry,
+            clock = clock,
+            timeZoneProvider = timeZoneProvider,
+        )
     }
     val state by homeViewModel.uiState.collectAsStateWithLifecycle()
-    HomeScreen(state = state, modifier = modifier)
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { homeViewModel.refreshCurrentDay() }
+    HomeScreen(
+        state = state,
+        onAddWater = homeViewModel::addWater,
+        onDismissError = homeViewModel::dismissAddError,
+        modifier = modifier,
+    )
 }
 
 @Composable
 fun HomeScreen(
     state: HomeUiState,
     modifier: Modifier = Modifier,
+    onAddWater: (Int) -> Unit = {},
+    onDismissError: () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -61,17 +102,16 @@ fun HomeScreen(
     ) { innerPadding ->
         when (state) {
             HomeUiState.Loading -> Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
+                modifier = Modifier.fillMaxSize().padding(innerPadding),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                CircularProgressIndicator()
-            }
+            ) { CircularProgressIndicator() }
+
             is HomeUiState.Ready -> HomeContent(
                 state = state,
                 contentPadding = innerPadding,
+                onAddWater = onAddWater,
+                onDismissError = onDismissError,
             )
         }
     }
@@ -81,6 +121,8 @@ fun HomeScreen(
 private fun HomeContent(
     state: HomeUiState.Ready,
     contentPadding: PaddingValues,
+    onAddWater: (Int) -> Unit,
+    onDismissError: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -95,89 +137,188 @@ private fun HomeContent(
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.SemiBold,
         )
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge,
-        ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+        ProgressCard(state)
+        if (state.addError) ErrorCard(onDismissError)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                HomeValue(
-                    label = stringResource(R.string.daily_goal_section_title),
-                    value = stringResource(R.string.daily_goal_value, state.settings.dailyGoalMl),
-                )
-                HomeValue(
-                    label = stringResource(R.string.routine_section_title),
-                    value = stringResource(
-                        R.string.routine_value,
-                        state.settings.routineStart.format(TimeFormatter),
-                        state.settings.routineEnd.format(TimeFormatter),
-                    ),
-                )
-                HomeValue(
-                    label = stringResource(R.string.suggested_plan_title),
-                    value = stringResource(R.string.suggested_dose, state.plan.suggestedDoseMl),
-                )
                 Text(
-                    text = pluralStringResource(
-                        R.plurals.dose_count,
-                        state.plan.doseCount,
-                        state.plan.doseCount,
-                    ),
-                    style = MaterialTheme.typography.bodyLarge,
+                    text = stringResource(R.string.quick_add_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
                 )
+                if (state.isAdding) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.height(22.dp),
+                        strokeWidth = 2.dp,
+                    )
+                }
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                state.quickAmountsMl.forEach { amount ->
+                    Button(onClick = { onAddWater(amount) }) {
+                        Text(stringResource(R.string.add_water_amount, amount))
+                    }
+                }
             }
         }
-        Text(
-            text = stringResource(R.string.home_placeholder_message),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        EntriesCard(state)
     }
 }
 
 @Composable
-private fun HomeValue(label: String, value: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(text = value, style = MaterialTheme.typography.titleLarge)
+private fun ProgressCard(state: HomeUiState.Ready) {
+    val percent = (state.progress * 100).roundToInt()
+    val progressDescription = stringResource(
+        R.string.progress_accessibility,
+        state.consumedTodayMl,
+        state.settings.dailyGoalMl,
+    )
+    Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(R.string.today_progress), style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = stringResource(
+                    R.string.progress_amount,
+                    state.consumedTodayMl,
+                    state.settings.dailyGoalMl,
+                ),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = stringResource(R.string.progress_percent, percent),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold,
+            )
+            LinearProgressIndicator(
+                progress = { state.visualProgress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics {
+                        contentDescription = progressDescription
+                        progressBarRangeInfo = ProgressBarRangeInfo(
+                            current = state.visualProgress,
+                            range = 0f..1f,
+                        )
+                    },
+            )
+            Text(
+                text = if (state.remainingMl > 0) {
+                    stringResource(R.string.progress_remaining, state.remainingMl)
+                } else {
+                    stringResource(R.string.progress_goal_reached, percent)
+                },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
-private val TimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-
-@Preview(name = "Configured home", showBackground = true)
 @Composable
-private fun ConfiguredHomePreview() {
-    WaterTheme {
-        HomeScreen(state = previewHomeState())
+private fun ErrorCard(onDismissError: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = stringResource(R.string.add_water_failed),
+                modifier = Modifier.weight(1f),
+                color = MaterialTheme.colorScheme.error,
+            )
+            TextButton(onClick = onDismissError) { Text(stringResource(R.string.dismiss)) }
+        }
     }
 }
 
-@Preview(name = "Home loading", showBackground = true)
 @Composable
-private fun LoadingHomePreview() {
-    WaterTheme {
-        HomeScreen(state = HomeUiState.Loading)
+private fun EntriesCard(state: HomeUiState.Ready) {
+    Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.today_entries),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            if (state.entries.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.no_entries_today),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                state.entries.asReversed().forEachIndexed { index, entry ->
+                    if (index > 0) HorizontalDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(stringResource(R.string.entry_amount, entry.amountMl))
+                        Text(
+                            text = entry.consumedAt
+                                .atZone(state.zoneId)
+                                .format(DateTimeFormatter.ofPattern("HH:mm")),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
-private fun previewHomeState(): HomeUiState.Ready {
+private fun previewState(consumedMl: Long): HomeUiState.Ready {
     val settings = HydrationSettings(2400, LocalTime.of(7, 0), LocalTime.of(23, 0))
+    val entries = if (consumedMl == 0L) emptyList() else listOf(
+        HydrationEntry(UUID(0, consumedMl), consumedMl.toInt(), Instant.parse("2026-08-15T12:00:00Z")),
+    )
+    val progress = consumedMl / 2400f
     return HomeUiState.Ready(
         settings = settings,
         plan = HydrationPlan(
             dailyGoalMl = 2400,
             suggestedDoseMl = 300,
             interval = Duration.ofHours(2),
-            reminders = (7..21 step 2).map {
-                HydrationReminder(LocalTime.of(it, 0), 300)
-            },
+            reminders = (7..21 step 2).map { HydrationReminder(LocalTime.of(it, 0), 300) },
         ),
+        date = LocalDate.of(2026, 8, 15),
+        zoneId = ZoneId.of("America/Fortaleza"),
+        entries = entries,
+        consumedTodayMl = consumedMl,
+        remainingMl = (2400L - consumedMl).coerceAtLeast(0),
+        progress = progress,
+        visualProgress = progress.coerceIn(0f, 1f),
+        quickAmountsMl = listOf(150, 300, 500),
+        isAdding = false,
+        addError = false,
     )
 }
+
+@Preview(name = "Zero progress", showBackground = true)
+@Composable private fun ZeroPreview() = WaterTheme { HomeScreen(previewState(0)) }
+
+@Preview(name = "Partial progress", showBackground = true)
+@Composable private fun PartialPreview() = WaterTheme { HomeScreen(previewState(900)) }
+
+@Preview(name = "Goal reached", showBackground = true)
+@Composable private fun ReachedPreview() = WaterTheme { HomeScreen(previewState(2400)) }
+
+@Preview(name = "Goal exceeded", showBackground = true)
+@Composable private fun ExceededPreview() = WaterTheme { HomeScreen(previewState(2800)) }
+
+@Preview(name = "Partial progress dark", showBackground = true)
+@Composable private fun DarkPreview() = WaterTheme(darkTheme = true) { HomeScreen(previewState(900)) }

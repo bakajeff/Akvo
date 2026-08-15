@@ -13,15 +13,23 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.probablyworks.Akvo.R
+import com.probablyworks.Akvo.application.AddHydrationEntry
+import com.probablyworks.Akvo.domain.repository.HydrationRepository
 import com.probablyworks.Akvo.domain.repository.SettingsRepository
+import com.probablyworks.Akvo.domain.service.Clock
 import com.probablyworks.Akvo.domain.service.HydrationPlanningEngine
+import com.probablyworks.Akvo.domain.service.TimeZoneProvider
 import com.probablyworks.Akvo.ui.home.HomeRoute
 import com.probablyworks.Akvo.ui.onboarding.OnboardingRoute
 
 @Composable
 fun AkvoApp(
+    addHydrationEntry: AddHydrationEntry,
+    clock: Clock,
+    hydrationRepository: HydrationRepository,
     settingsRepository: SettingsRepository,
     hydrationPlanningEngine: HydrationPlanningEngine,
+    timeZoneProvider: TimeZoneProvider,
     modifier: Modifier = Modifier,
 ) {
     val rootViewModel: RootViewModel = viewModel { RootViewModel(settingsRepository) }
@@ -35,8 +43,12 @@ fun AkvoApp(
             modifier = modifier,
         )
         is AppStartUiState.Ready -> HomeRoute(
+            addHydrationEntry = addHydrationEntry,
+            clock = clock,
+            hydrationRepository = hydrationRepository,
             hydrationPlanningEngine = hydrationPlanningEngine,
             settingsRepository = settingsRepository,
+            timeZoneProvider = timeZoneProvider,
             modifier = modifier,
         )
     }

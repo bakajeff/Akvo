@@ -34,7 +34,17 @@
     <string name="completed_support">Reminders will be added in a future update.</string>
     <string name="loading_settings">Loading your settings…</string>
     <string name="home_title">Water Reminder</string>
-    <string name="daily_goal_value">%1$d ml</string>
-    <string name="routine_value">%1$s – %2$s</string>
-    <string name="home_placeholder_message">Water intake tracking will be added in the next step.</string>
+    <string name="today_progress">Today</string>
+    <string name="progress_amount">%1$d / %2$d ml</string>
+    <string name="progress_percent">%1$d%% complete</string>
+    <string name="progress_remaining">%1$d ml remaining</string>
+    <string name="progress_goal_reached">Daily goal reached · %1$d%%</string>
+    <string name="progress_accessibility">%1$d ml of %2$d ml consumed</string>
+    <string name="quick_add_title">Quick add</string>
+    <string name="add_water_amount">+%1$d ml</string>
+    <string name="add_water_failed">Water couldn’t be added. Please try again.</string>
+    <string name="dismiss">Dismiss</string>
+    <string name="today_entries">Today’s entries</string>
+    <string name="no_entries_today">No water logged yet.</string>
+    <string name="entry_amount">%1$d ml</string>
 </resources>

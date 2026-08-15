@@ -15,8 +15,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             WaterTheme {
                 AkvoApp(
+                    addHydrationEntry = appContainer.addHydrationEntry,
+                    clock = appContainer.clock,
+                    hydrationRepository = appContainer.hydrationRepository,
                     settingsRepository = appContainer.settingsRepository,
                     hydrationPlanningEngine = appContainer.hydrationPlanningEngine,
+                    timeZoneProvider = appContainer.timeZoneProvider,
                 )
             }
         }
