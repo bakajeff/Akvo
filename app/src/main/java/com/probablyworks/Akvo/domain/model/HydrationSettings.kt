@@ -6,4 +6,5 @@ data class HydrationSettings(
     val dailyGoalMl: Int,
     val routineStart: LocalTime,
     val routineEnd: LocalTime,
+    val notificationsEnabled: Boolean = false,
 )

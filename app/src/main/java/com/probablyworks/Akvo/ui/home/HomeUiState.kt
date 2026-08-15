@@ -21,5 +21,13 @@ sealed interface HomeUiState {
         val quickAmountsMl: List<Int>,
         val isAdding: Boolean,
         val addError: Boolean,
+        val notificationPermissionGranted: Boolean,
+        val isUpdatingReminders: Boolean,
+        val reminderError: ReminderUiError?,
     ) : HomeUiState
+}
+
+enum class ReminderUiError {
+    PermissionRequired,
+    UpdateFailed,
 }

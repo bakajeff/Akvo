@@ -21,6 +21,7 @@ class MainActivity : ComponentActivity() {
                     settingsRepository = appContainer.settingsRepository,
                     hydrationPlanningEngine = appContainer.hydrationPlanningEngine,
                     timeZoneProvider = appContainer.timeZoneProvider,
+                    notificationPermissionChecker = appContainer.notificationPermissionChecker,
                 )
             }
         }

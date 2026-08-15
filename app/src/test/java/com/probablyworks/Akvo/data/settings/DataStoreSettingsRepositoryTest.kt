@@ -44,6 +44,60 @@ class DataStoreSettingsRepositoryTest {
     }
 
     @Test
+    fun `legacy settings without notification preference default to disabled`() = runTest {
+        val dataStore = createDataStore()
+        dataStore.edit { preferences ->
+            preferences[DailyGoalKey] = 2400
+            preferences[RoutineStartKey] = 7 * 60
+            preferences[RoutineEndKey] = 23 * 60
+        }
+
+        val loaded = createRepository(dataStore).observeSettings().filterNotNull().first()
+
+        assertEquals(false, loaded.notificationsEnabled)
+    }
+
+    @Test
+    fun `enabled notification preference survives round trip`() = runTest {
+        val repository = createRepository(createDataStore())
+
+        repository.saveSettings(settings(notificationsEnabled = true))
+
+        assertEquals(
+            true,
+            repository.observeSettings().filterNotNull().first().notificationsEnabled,
+        )
+    }
+
+    @Test
+    fun `updating only notifications preserves goal and routine`() = runTest {
+        val repository = createRepository(createDataStore())
+        val original = settings()
+        repository.saveSettings(original)
+
+        repository.setNotificationsEnabled(true)
+
+        assertEquals(
+            original.copy(notificationsEnabled = true),
+            repository.observeSettings().filterNotNull().first(),
+        )
+    }
+
+    @Test
+    fun `notifications can be disabled without changing other settings`() = runTest {
+        val repository = createRepository(createDataStore())
+        val original = settings(notificationsEnabled = true)
+        repository.saveSettings(original)
+
+        repository.setNotificationsEnabled(false)
+
+        assertEquals(
+            original.copy(notificationsEnabled = false),
+            repository.observeSettings().filterNotNull().first(),
+        )
+    }
+
+    @Test
     fun `saving replacement settings emits updated value`() = runTest {
         val repository = createRepository(createDataStore())
         val first = settings()
@@ -112,7 +166,8 @@ class DataStoreSettingsRepositoryTest {
         goalMl: Int = 2400,
         start: LocalTime = LocalTime.of(7, 0),
         end: LocalTime = LocalTime.of(23, 0),
-    ) = HydrationSettings(goalMl, start, end)
+        notificationsEnabled: Boolean = false,
+    ) = HydrationSettings(goalMl, start, end, notificationsEnabled)
 
     private companion object {
         val DailyGoalKey = intPreferencesKey("daily_goal_ml")

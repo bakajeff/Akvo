@@ -1,0 +1,72 @@
+package com.probablyworks.Akvo.application
+
+import com.probablyworks.Akvo.domain.model.HydrationSettings
+import com.probablyworks.Akvo.domain.service.BalancedHydrationPlanningEngine
+import com.probablyworks.Akvo.testutil.FakeReminderScheduler
+import com.probablyworks.Akvo.testutil.FakeSettingsRepository
+import java.time.LocalTime
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class ReminderCoordinatingSettingsRepositoryTest {
+    @Test
+    fun `saving enabled plan replaces existing schedule`() = runTest {
+        val delegate = FakeSettingsRepository(settings(enabled = true))
+        val scheduler = FakeReminderScheduler()
+        val repository = repository(delegate, scheduler)
+
+        repository.saveSettings(settings(goalMl = 2500, enabled = true))
+
+        assertEquals(2500, scheduler.receivedSchedules.single().dailyGoalMl)
+    }
+
+    @Test
+    fun `enabling schedules reminders after preference update`() = runTest {
+        val delegate = FakeSettingsRepository(settings(enabled = false))
+        val scheduler = FakeReminderScheduler()
+        val repository = repository(delegate, scheduler)
+
+        repository.setNotificationsEnabled(true)
+
+        assertEquals(listOf(true), delegate.notificationUpdates)
+        assertEquals(1, scheduler.receivedSchedules.size)
+    }
+
+    @Test
+    fun `scheduler failure rolls enabled preference back to false`() {
+        val delegate = FakeSettingsRepository(settings(enabled = false))
+        val scheduler = FakeReminderScheduler().apply {
+            replaceError = IllegalStateException("alarm")
+        }
+        val repository = repository(delegate, scheduler)
+
+        assertThrows(IllegalStateException::class.java) {
+            kotlinx.coroutines.runBlocking { repository.setNotificationsEnabled(true) }
+        }
+
+        assertEquals(listOf(true, false), delegate.notificationUpdates)
+        assertFalse(delegate.currentSettings().notificationsEnabled)
+        assertEquals(1, scheduler.cancelCalls)
+    }
+
+    private fun repository(
+        delegate: FakeSettingsRepository,
+        scheduler: FakeReminderScheduler,
+    ) = ReminderCoordinatingSettingsRepository(
+        delegate,
+        ReminderCoordinator(BalancedHydrationPlanningEngine(), scheduler),
+    )
+
+    private fun settings(
+        goalMl: Int = 2400,
+        enabled: Boolean,
+    ) = HydrationSettings(
+        goalMl,
+        LocalTime.of(7, 0),
+        LocalTime.of(23, 0),
+        notificationsEnabled = enabled,
+    )
+}

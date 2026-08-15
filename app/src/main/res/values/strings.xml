@@ -47,4 +47,15 @@
     <string name="today_entries">Today’s entries</string>
     <string name="no_entries_today">No water logged yet.</string>
     <string name="entry_amount">%1$d ml</string>
+    <string name="reminders_title">Reminders</string>
+    <string name="reminders_description">Receive hydration notifications throughout your routine.</string>
+    <string name="reminders_enable">Enable reminders</string>
+    <string name="reminders_disable">Disable reminders</string>
+    <string name="reminders_enabled">Reminders are enabled.</string>
+    <string name="reminders_permission_needed">Notification permission is required to enable reminders.</string>
+    <string name="reminders_update_failed">Reminders couldn’t be updated. Please try again.</string>
+    <string name="notification_channel_name">Hydration reminders</string>
+    <string name="notification_channel_description">Reminders to drink water throughout the day.</string>
+    <string name="notification_title">Time to drink water</string>
+    <string name="notification_text">Drink %1$d ml to keep up with today’s plan.</string>
 </resources>

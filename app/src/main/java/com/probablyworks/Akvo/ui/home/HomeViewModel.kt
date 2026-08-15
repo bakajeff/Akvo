@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -25,7 +26,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(
-    settingsRepository: SettingsRepository,
+    private val settingsRepository: SettingsRepository,
     private val hydrationRepository: HydrationRepository,
     private val hydrationPlanningEngine: HydrationPlanningEngine,
     private val addHydrationEntry: AddHydrationEntry,
@@ -33,8 +34,7 @@ class HomeViewModel(
     private val timeZoneProvider: TimeZoneProvider,
 ) : ViewModel() {
     private val dayContext = MutableStateFlow(currentDayContext())
-    private val activeAdds = MutableStateFlow(0)
-    private val addError = MutableStateFlow(false)
+    private val interactionState = MutableStateFlow(HomeInteractionState())
 
     private val hydrationForDay = dayContext.flatMapLatest { context ->
         val range = DayInstantRange.forDate(context.date, context.zoneId)
@@ -45,13 +45,12 @@ class HomeViewModel(
         settingsRepository.observeSettings(),
         hydrationForDay,
         dayContext,
-        activeAdds,
-        addError,
-    ) { settings, entries, context, activeAddCount, hasAddError ->
+        interactionState,
+    ) { settings, entries, context, interaction ->
         if (settings == null) {
             HomeUiState.Loading
         } else {
-            readyState(settings, entries, context, activeAddCount > 0, hasAddError)
+            readyState(settings, entries, context, interaction)
         }
     }.stateIn(
         scope = viewModelScope,
@@ -65,22 +64,65 @@ class HomeViewModel(
 
     fun addWater(amountMl: Int) {
         refreshCurrentDay()
-        addError.value = false
-        activeAdds.update { it + 1 }
+        interactionState.update { it.copy(activeAdds = it.activeAdds + 1, addError = false) }
         viewModelScope.launch {
             try {
                 addHydrationEntry(amountMl)
                 refreshCurrentDay()
             } catch (_: Exception) {
-                addError.value = true
+                interactionState.update { it.copy(addError = true) }
             } finally {
-                activeAdds.update { (it - 1).coerceAtLeast(0) }
+                interactionState.update { it.copy(activeAdds = (it.activeAdds - 1).coerceAtLeast(0)) }
             }
         }
     }
 
     fun dismissAddError() {
-        addError.value = false
+        interactionState.update { it.copy(addError = false) }
+    }
+
+    fun onNotificationPermissionChecked(granted: Boolean) {
+        interactionState.update { it.copy(notificationPermissionGranted = granted) }
+        if (!granted) {
+            viewModelScope.launch {
+                if (settingsRepository.observeSettings().first()?.notificationsEnabled == true) {
+                    setRemindersEnabled(false)
+                }
+            }
+        }
+    }
+
+    fun onNotificationPermissionResult(granted: Boolean) {
+        interactionState.update {
+            it.copy(
+                notificationPermissionGranted = granted,
+                reminderError = if (granted) null else ReminderUiError.PermissionRequired,
+            )
+        }
+        if (granted) setRemindersEnabled(true)
+    }
+
+    fun setRemindersEnabled(enabled: Boolean) {
+        val interaction = interactionState.value
+        if (interaction.isUpdatingReminders) return
+        if (enabled && !interaction.notificationPermissionGranted) {
+            interactionState.update { it.copy(reminderError = ReminderUiError.PermissionRequired) }
+            return
+        }
+        interactionState.update { it.copy(isUpdatingReminders = true, reminderError = null) }
+        viewModelScope.launch {
+            try {
+                settingsRepository.setNotificationsEnabled(enabled)
+            } catch (_: Exception) {
+                interactionState.update { it.copy(reminderError = ReminderUiError.UpdateFailed) }
+            } finally {
+                interactionState.update { it.copy(isUpdatingReminders = false) }
+            }
+        }
+    }
+
+    fun dismissReminderError() {
+        interactionState.update { it.copy(reminderError = null) }
     }
 
     private fun currentDayContext(): DayContext {
@@ -95,8 +137,7 @@ class HomeViewModel(
         settings: HydrationSettings,
         entries: List<HydrationEntry>,
         context: DayContext,
-        isAdding: Boolean,
-        addError: Boolean,
+        interaction: HomeInteractionState,
     ): HomeUiState.Ready {
         val plan = hydrationPlanningEngine.createPlan(settings)
         val consumed = entries.sumOf { it.amountMl.toLong() }
@@ -113,10 +154,21 @@ class HomeViewModel(
             progress = progress,
             visualProgress = progress.coerceIn(0f, 1f),
             quickAmountsMl = listOf(150, plan.suggestedDoseMl, 500).distinct(),
-            isAdding = isAdding,
-            addError = addError,
+            isAdding = interaction.activeAdds > 0,
+            addError = interaction.addError,
+            notificationPermissionGranted = interaction.notificationPermissionGranted,
+            isUpdatingReminders = interaction.isUpdatingReminders,
+            reminderError = interaction.reminderError,
         )
     }
 
     private data class DayContext(val date: LocalDate, val zoneId: ZoneId)
+
+    private data class HomeInteractionState(
+        val activeAdds: Int = 0,
+        val addError: Boolean = false,
+        val notificationPermissionGranted: Boolean = false,
+        val isUpdatingReminders: Boolean = false,
+        val reminderError: ReminderUiError? = null,
+    )
 }

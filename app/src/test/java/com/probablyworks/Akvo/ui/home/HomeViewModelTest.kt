@@ -211,6 +211,87 @@ class HomeViewModelTest {
         assertTrue(state.quickAmountsMl.contains(state.plan.suggestedDoseMl))
     }
 
+    @Test
+    fun `granted permission allows enabling reminders`() = runTest {
+        val settingsRepository = FakeSettingsRepository(validSettings())
+        val viewModel = createViewModel(settingsRepository)
+        runCurrent()
+
+        viewModel.onNotificationPermissionChecked(true)
+        viewModel.setRemindersEnabled(true)
+        runCurrent()
+
+        assertEquals(listOf(true), settingsRepository.notificationUpdates)
+        val state = viewModel.uiState.value as HomeUiState.Ready
+        assertTrue(state.settings.notificationsEnabled)
+        assertTrue(state.notificationPermissionGranted)
+        assertFalse(state.isUpdatingReminders)
+    }
+
+    @Test
+    fun `denied permission leaves reminders disabled`() = runTest {
+        val settingsRepository = FakeSettingsRepository(validSettings())
+        val viewModel = createViewModel(settingsRepository)
+        runCurrent()
+
+        viewModel.onNotificationPermissionResult(false)
+        runCurrent()
+
+        assertEquals(emptyList<Boolean>(), settingsRepository.notificationUpdates)
+        val state = viewModel.uiState.value as HomeUiState.Ready
+        assertFalse(state.settings.notificationsEnabled)
+        assertEquals(ReminderUiError.PermissionRequired, state.reminderError)
+    }
+
+    @Test
+    fun `disabling reminders persists false`() = runTest {
+        val settingsRepository = FakeSettingsRepository(
+            validSettings().copy(notificationsEnabled = true),
+        )
+        val viewModel = createViewModel(settingsRepository)
+        runCurrent()
+
+        viewModel.onNotificationPermissionChecked(true)
+        viewModel.setRemindersEnabled(false)
+        runCurrent()
+
+        assertEquals(listOf(false), settingsRepository.notificationUpdates)
+        assertFalse((viewModel.uiState.value as HomeUiState.Ready).settings.notificationsEnabled)
+    }
+
+    @Test
+    fun `notification update failure does not crash and reports error`() = runTest {
+        val settingsRepository = FakeSettingsRepository(validSettings()).apply {
+            notificationUpdateError = IllegalStateException("scheduler")
+        }
+        val viewModel = createViewModel(settingsRepository)
+        runCurrent()
+
+        viewModel.onNotificationPermissionChecked(true)
+        viewModel.setRemindersEnabled(true)
+        runCurrent()
+
+        val state = viewModel.uiState.value as HomeUiState.Ready
+        assertFalse(state.settings.notificationsEnabled)
+        assertEquals(ReminderUiError.UpdateFailed, state.reminderError)
+        assertFalse(state.isUpdatingReminders)
+    }
+
+    @Test
+    fun `revoked system permission disables an active preference`() = runTest {
+        val settingsRepository = FakeSettingsRepository(
+            validSettings().copy(notificationsEnabled = true),
+        )
+        val viewModel = createViewModel(settingsRepository)
+        runCurrent()
+
+        viewModel.onNotificationPermissionChecked(false)
+        runCurrent()
+
+        assertEquals(listOf(false), settingsRepository.notificationUpdates)
+        assertFalse((viewModel.uiState.value as HomeUiState.Ready).settings.notificationsEnabled)
+    }
+
     private fun createViewModel(
         settingsRepository: FakeSettingsRepository,
         hydrationRepository: FakeHydrationRepository = FakeHydrationRepository(),

@@ -7,4 +7,6 @@ interface SettingsRepository {
     fun observeSettings(): Flow<HydrationSettings?>
 
     suspend fun saveSettings(settings: HydrationSettings)
+
+    suspend fun setNotificationsEnabled(enabled: Boolean)
 }

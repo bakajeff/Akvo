@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.probablyworks.Akvo.domain.model.HydrationSettings
@@ -37,6 +38,13 @@ class DataStoreSettingsRepository(
             preferences[DailyGoalMlKey] = settings.dailyGoalMl
             preferences[RoutineStartMinutesKey] = settings.routineStart.toMinutesSinceMidnight()
             preferences[RoutineEndMinutesKey] = settings.routineEnd.toMinutesSinceMidnight()
+            preferences[NotificationsEnabledKey] = settings.notificationsEnabled
+        }
+    }
+
+    override suspend fun setNotificationsEnabled(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[NotificationsEnabledKey] = enabled
         }
     }
 
@@ -50,6 +58,7 @@ class DataStoreSettingsRepository(
             dailyGoalMl = dailyGoalMl,
             routineStart = LocalTime.ofSecondOfDay(startMinutes * SecondsPerMinute),
             routineEnd = LocalTime.ofSecondOfDay(endMinutes * SecondsPerMinute),
+            notificationsEnabled = preferences[NotificationsEnabledKey] ?: false,
         )
         return try {
             hydrationPlanningEngine.createPlan(settings)
@@ -65,6 +74,7 @@ class DataStoreSettingsRepository(
         val DailyGoalMlKey = intPreferencesKey("daily_goal_ml")
         val RoutineStartMinutesKey = intPreferencesKey("routine_start_minutes")
         val RoutineEndMinutesKey = intPreferencesKey("routine_end_minutes")
+        val NotificationsEnabledKey = booleanPreferencesKey("notifications_enabled")
         val MinutesInDay = 0 until 24 * 60
         const val SecondsPerMinute = 60L
     }

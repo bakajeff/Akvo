@@ -1,5 +1,8 @@
 package com.probablyworks.Akvo.ui.home
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -40,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.probablyworks.Akvo.R
 import com.probablyworks.Akvo.application.AddHydrationEntry
+import com.probablyworks.Akvo.data.reminder.AndroidNotificationPermissionChecker
 import com.probablyworks.Akvo.domain.model.HydrationEntry
 import com.probablyworks.Akvo.domain.model.HydrationPlan
 import com.probablyworks.Akvo.domain.model.HydrationReminder
@@ -67,6 +71,7 @@ fun HomeRoute(
     hydrationPlanningEngine: HydrationPlanningEngine,
     settingsRepository: SettingsRepository,
     timeZoneProvider: TimeZoneProvider,
+    notificationPermissionChecker: AndroidNotificationPermissionChecker,
     modifier: Modifier = Modifier,
 ) {
     val homeViewModel: HomeViewModel = viewModel {
@@ -80,11 +85,23 @@ fun HomeRoute(
         )
     }
     val state by homeViewModel.uiState.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { homeViewModel.refreshCurrentDay() }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+        homeViewModel::onNotificationPermissionResult,
+    )
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        homeViewModel.refreshCurrentDay()
+        homeViewModel.onNotificationPermissionChecked(notificationPermissionChecker.isGranted())
+    }
     HomeScreen(
         state = state,
         onAddWater = homeViewModel::addWater,
         onDismissError = homeViewModel::dismissAddError,
+        onSetRemindersEnabled = homeViewModel::setRemindersEnabled,
+        onRequestNotificationPermission = {
+            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        },
+        onDismissReminderError = homeViewModel::dismissReminderError,
         modifier = modifier,
     )
 }
@@ -95,6 +112,9 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     onAddWater: (Int) -> Unit = {},
     onDismissError: () -> Unit = {},
+    onSetRemindersEnabled: (Boolean) -> Unit = {},
+    onRequestNotificationPermission: () -> Unit = {},
+    onDismissReminderError: () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -112,6 +132,9 @@ fun HomeScreen(
                 contentPadding = innerPadding,
                 onAddWater = onAddWater,
                 onDismissError = onDismissError,
+                onSetRemindersEnabled = onSetRemindersEnabled,
+                onRequestNotificationPermission = onRequestNotificationPermission,
+                onDismissReminderError = onDismissReminderError,
             )
         }
     }
@@ -123,6 +146,9 @@ private fun HomeContent(
     contentPadding: PaddingValues,
     onAddWater: (Int) -> Unit,
     onDismissError: () -> Unit,
+    onSetRemindersEnabled: (Boolean) -> Unit,
+    onRequestNotificationPermission: () -> Unit,
+    onDismissReminderError: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -169,6 +195,97 @@ private fun HomeContent(
             }
         }
         EntriesCard(state)
+        ReminderCard(
+            state = state,
+            onSetEnabled = onSetRemindersEnabled,
+            onRequestPermission = onRequestNotificationPermission,
+            onDismissError = onDismissReminderError,
+        )
+    }
+}
+
+@Composable
+private fun ReminderCard(
+    state: HomeUiState.Ready,
+    onSetEnabled: (Boolean) -> Unit,
+    onRequestPermission: () -> Unit,
+    onDismissError: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.reminders_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = stringResource(R.string.reminders_description),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (state.settings.notificationsEnabled) {
+                Text(
+                    text = stringResource(R.string.reminders_enabled),
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Medium,
+                )
+            } else if (!state.notificationPermissionGranted) {
+                Text(
+                    text = stringResource(R.string.reminders_permission_needed),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            state.reminderError?.let { error ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(
+                            when (error) {
+                                ReminderUiError.PermissionRequired -> R.string.reminders_permission_needed
+                                ReminderUiError.UpdateFailed -> R.string.reminders_update_failed
+                            },
+                        ),
+                        modifier = Modifier.weight(1f),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    TextButton(onClick = onDismissError) {
+                        Text(stringResource(R.string.dismiss))
+                    }
+                }
+            }
+            Button(
+                onClick = {
+                    when {
+                        state.settings.notificationsEnabled -> onSetEnabled(false)
+                        state.notificationPermissionGranted -> onSetEnabled(true)
+                        else -> onRequestPermission()
+                    }
+                },
+                enabled = !state.isUpdatingReminders,
+            ) {
+                if (state.isUpdatingReminders) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.height(20.dp),
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    Text(
+                        stringResource(
+                            if (state.settings.notificationsEnabled) {
+                                R.string.reminders_disable
+                            } else {
+                                R.string.reminders_enable
+                            },
+                        ),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -281,8 +398,17 @@ private fun EntriesCard(state: HomeUiState.Ready) {
     }
 }
 
-private fun previewState(consumedMl: Long): HomeUiState.Ready {
-    val settings = HydrationSettings(2400, LocalTime.of(7, 0), LocalTime.of(23, 0))
+private fun previewState(
+    consumedMl: Long,
+    remindersEnabled: Boolean = false,
+    permissionGranted: Boolean = false,
+): HomeUiState.Ready {
+    val settings = HydrationSettings(
+        2400,
+        LocalTime.of(7, 0),
+        LocalTime.of(23, 0),
+        notificationsEnabled = remindersEnabled,
+    )
     val entries = if (consumedMl == 0L) emptyList() else listOf(
         HydrationEntry(UUID(0, consumedMl), consumedMl.toInt(), Instant.parse("2026-08-15T12:00:00Z")),
     )
@@ -305,6 +431,9 @@ private fun previewState(consumedMl: Long): HomeUiState.Ready {
         quickAmountsMl = listOf(150, 300, 500),
         isAdding = false,
         addError = false,
+        notificationPermissionGranted = permissionGranted,
+        isUpdatingReminders = false,
+        reminderError = null,
     )
 }
 
@@ -320,5 +449,17 @@ private fun previewState(consumedMl: Long): HomeUiState.Ready {
 @Preview(name = "Goal exceeded", showBackground = true)
 @Composable private fun ExceededPreview() = WaterTheme { HomeScreen(previewState(2800)) }
 
-@Preview(name = "Partial progress dark", showBackground = true)
-@Composable private fun DarkPreview() = WaterTheme(darkTheme = true) { HomeScreen(previewState(900)) }
+@Preview(name = "Reminders disabled", showBackground = true)
+@Composable private fun RemindersDisabledPreview() = WaterTheme {
+    HomeScreen(previewState(900, permissionGranted = true))
+}
+
+@Preview(name = "Reminders enabled", showBackground = true)
+@Composable private fun RemindersEnabledPreview() = WaterTheme {
+    HomeScreen(previewState(900, remindersEnabled = true, permissionGranted = true))
+}
+
+@Preview(name = "Reminder permission needed", showBackground = true)
+@Composable private fun ReminderPermissionPreview() = WaterTheme {
+    HomeScreen(previewState(900, permissionGranted = false))
+}
