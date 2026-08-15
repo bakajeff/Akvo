@@ -13,6 +13,7 @@
     <string name="generate_plan">View suggested plan</string>
     <string name="validation_invalid_goal">Enter a valid daily goal in milliliters.</string>
     <string name="validation_invalid_routine">The end time must be after the start time.</string>
+    <string name="validation_save_failed">We couldn’t save your settings. Please try again.</string>
     <string name="suggested_plan_title">Suggested plan</string>
     <string name="suggested_dose">%1$d ml per serving</string>
     <plurals name="dose_count">
@@ -25,9 +26,15 @@
     <string name="interval_less_than_minute">Approximate interval under 1 min</string>
     <string name="reminder_amount">%1$d ml</string>
     <string name="confirm_plan">Use this plan</string>
+    <string name="saving_settings">Saving…</string>
     <string name="time_picker_confirm">Confirm</string>
     <string name="time_picker_cancel">Cancel</string>
     <string name="completed_title">You’re all set</string>
     <string name="completed_message">Your hydration plan has been configured.</string>
-    <string name="completed_support">Persistence and reminders will be added in the next steps.</string>
+    <string name="completed_support">Reminders will be added in a future update.</string>
+    <string name="loading_settings">Loading your settings…</string>
+    <string name="home_title">Water Reminder</string>
+    <string name="daily_goal_value">%1$d ml</string>
+    <string name="routine_value">%1$s – %2$s</string>
+    <string name="home_placeholder_message">Water intake tracking will be added in the next step.</string>
 </resources>

@@ -1,29 +1,43 @@
 package com.probablyworks.Akvo.ui.onboarding
 
+import com.probablyworks.Akvo.domain.model.HydrationSettings
 import com.probablyworks.Akvo.domain.service.BalancedHydrationPlanningEngine
+import com.probablyworks.Akvo.testutil.FakeSettingsRepository
+import com.probablyworks.Akvo.testutil.MainDispatcherRule
+import java.io.IOException
 import java.time.LocalTime
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class OnboardingViewModelTest {
-    private val viewModel = OnboardingViewModel(BalancedHydrationPlanningEngine())
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private lateinit var settingsRepository: FakeSettingsRepository
+    private lateinit var viewModel: OnboardingViewModel
+
+    @Before
+    fun setUp() {
+        settingsRepository = FakeSettingsRepository()
+        viewModel = OnboardingViewModel(
+            hydrationPlanningEngine = BalancedHydrationPlanningEngine(),
+            settingsRepository = settingsRepository,
+        )
+    }
 
     @Test
     fun `initial state has empty goal and explicit routine defaults`() {
-        assertEquals(
-            OnboardingUiState(
-                dailyGoalInput = "",
-                routineStart = LocalTime.of(7, 0),
-                routineEnd = LocalTime.of(23, 0),
-                plan = null,
-                validationMessage = null,
-                isCompleted = false,
-            ),
-            viewModel.uiState.value,
-        )
+        assertEquals(OnboardingUiState(), viewModel.uiState.value)
     }
 
     @Test
@@ -53,9 +67,7 @@ class OnboardingViewModelTest {
 
     @Test
     fun `valid settings generate plan and clear validation`() {
-        viewModel.onDailyGoalChanged("2400")
-
-        viewModel.onGeneratePlan()
+        generateValidPlan()
 
         val state = viewModel.uiState.value
         assertNull(state.validationMessage)
@@ -69,7 +81,6 @@ class OnboardingViewModelTest {
         viewModel.onDailyGoalChanged("2400")
         listOf(LocalTime.of(7, 0), LocalTime.of(6, 59)).forEach { end ->
             viewModel.onRoutineEndChanged(end)
-
             viewModel.onGeneratePlan()
 
             assertEquals(
@@ -82,8 +93,7 @@ class OnboardingViewModelTest {
 
     @Test
     fun `changing input after preview invalidates previous plan and error`() {
-        viewModel.onDailyGoalChanged("2400")
-        viewModel.onGeneratePlan()
+        generateValidPlan()
         assertTrue(viewModel.uiState.value.plan != null)
 
         viewModel.onDailyGoalChanged("2500")
@@ -94,21 +104,78 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun `confirmation is ignored without a valid plan`() {
+    fun `confirmation without plan does not save`() = runTest {
         viewModel.onConfirmPlan()
+        runCurrent()
 
+        assertEquals(0, settingsRepository.saveAttempts)
         assertFalse(viewModel.uiState.value.isCompleted)
     }
 
     @Test
-    fun `valid plan can complete onboarding`() {
-        viewModel.onDailyGoalChanged("2400")
-        viewModel.onGeneratePlan()
+    fun `valid confirmation saves exact settings before completion`() = runTest {
+        generateValidPlan()
 
         viewModel.onConfirmPlan()
+        runCurrent()
 
+        assertEquals(
+            listOf(
+                HydrationSettings(
+                    dailyGoalMl = 2400,
+                    routineStart = LocalTime.of(7, 0),
+                    routineEnd = LocalTime.of(23, 0),
+                ),
+            ),
+            settingsRepository.savedSettings,
+        )
         assertTrue(viewModel.uiState.value.isCompleted)
+        assertFalse(viewModel.uiState.value.isSaving)
+    }
+
+    @Test
+    fun `confirmation exposes saving state and prevents duplicate submits`() = runTest {
+        val saveGate = CompletableDeferred<Unit>()
+        settingsRepository.saveGate = saveGate
+        generateValidPlan()
+
+        viewModel.onConfirmPlan()
+        viewModel.onConfirmPlan()
+        runCurrent()
+
+        assertTrue(viewModel.uiState.value.isSaving)
+        assertFalse(viewModel.uiState.value.isCompleted)
+        assertEquals(1, settingsRepository.saveAttempts)
+
+        saveGate.complete(Unit)
+        runCurrent()
+        assertFalse(viewModel.uiState.value.isSaving)
+        assertTrue(viewModel.uiState.value.isCompleted)
+    }
+
+    @Test
+    fun `save failure keeps plan and retry can complete`() = runTest {
+        settingsRepository.saveError = IOException("Test failure")
+        generateValidPlan()
+
+        viewModel.onConfirmPlan()
+        runCurrent()
+
+        assertFalse(viewModel.uiState.value.isCompleted)
+        assertFalse(viewModel.uiState.value.isSaving)
         assertTrue(viewModel.uiState.value.plan != null)
+        assertEquals(
+            OnboardingValidationMessage.SaveFailed,
+            viewModel.uiState.value.validationMessage,
+        )
+
+        settingsRepository.saveError = null
+        viewModel.onConfirmPlan()
+        runCurrent()
+
+        assertEquals(2, settingsRepository.saveAttempts)
+        assertTrue(viewModel.uiState.value.isCompleted)
+        assertNull(viewModel.uiState.value.validationMessage)
     }
 
     @Test
@@ -121,5 +188,10 @@ class OnboardingViewModelTest {
             viewModel.onGeneratePlan()
             assertEquals(firstState, viewModel.uiState.value)
         }
+    }
+
+    private fun generateValidPlan() {
+        viewModel.onDailyGoalChanged("2400")
+        viewModel.onGeneratePlan()
     }
 }

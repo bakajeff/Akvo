@@ -40,12 +40,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.probablyworks.Akvo.R
 import com.probablyworks.Akvo.domain.model.HydrationPlan
 import com.probablyworks.Akvo.domain.model.HydrationReminder
+import com.probablyworks.Akvo.domain.repository.SettingsRepository
+import com.probablyworks.Akvo.domain.service.HydrationPlanningEngine
 import com.probablyworks.Akvo.ui.design.WaterTheme
 import com.probablyworks.Akvo.ui.design.WaterTimePickerDialog
 import java.time.Duration
@@ -54,10 +55,13 @@ import java.time.format.DateTimeFormatter
 
 @Composable
 fun OnboardingRoute(
-    viewModelFactory: ViewModelProvider.Factory,
+    hydrationPlanningEngine: HydrationPlanningEngine,
+    settingsRepository: SettingsRepository,
     modifier: Modifier = Modifier,
 ) {
-    val viewModel: OnboardingViewModel = viewModel(factory = viewModelFactory)
+    val viewModel: OnboardingViewModel = viewModel {
+        OnboardingViewModel(hydrationPlanningEngine, settingsRepository)
+    }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     OnboardingScreen(
@@ -106,6 +110,7 @@ fun OnboardingScreen(
                 DailyGoalCard(
                     value = state.dailyGoalInput,
                     isError = state.validationMessage == OnboardingValidationMessage.InvalidDailyGoal,
+                    enabled = !state.isSaving,
                     onValueChanged = onDailyGoalChanged,
                 )
             }
@@ -113,6 +118,7 @@ fun OnboardingScreen(
                 RoutineCard(
                     start = state.routineStart,
                     end = state.routineEnd,
+                    enabled = !state.isSaving,
                     onEditStart = { timeFieldBeingEdited = TimeField.Start },
                     onEditEnd = { timeFieldBeingEdited = TimeField.End },
                 )
@@ -125,6 +131,7 @@ fun OnboardingScreen(
             item {
                 Button(
                     onClick = onGeneratePlan,
+                    enabled = !state.isSaving,
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(vertical = 16.dp),
                 ) {
@@ -138,10 +145,15 @@ fun OnboardingScreen(
                 item {
                     Button(
                         onClick = onConfirmPlan,
+                        enabled = !state.isSaving,
                         modifier = Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(vertical = 16.dp),
                     ) {
-                        Text(text = stringResource(R.string.confirm_plan))
+                        Text(
+                            text = stringResource(
+                                if (state.isSaving) R.string.saving_settings else R.string.confirm_plan,
+                            ),
+                        )
                     }
                 }
             }
@@ -184,6 +196,7 @@ private fun Header() {
 private fun DailyGoalCard(
     value: String,
     isError: Boolean,
+    enabled: Boolean,
     onValueChanged: (String) -> Unit,
 ) {
     Card(
@@ -204,6 +217,7 @@ private fun DailyGoalCard(
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(text = stringResource(R.string.daily_goal_label)) },
                 suffix = { Text(text = stringResource(R.string.daily_goal_suffix)) },
+                enabled = enabled,
                 isError = isError,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
@@ -224,6 +238,7 @@ private fun DailyGoalCard(
 private fun RoutineCard(
     start: LocalTime,
     end: LocalTime,
+    enabled: Boolean,
     onEditStart: () -> Unit,
     onEditEnd: () -> Unit,
 ) {
@@ -242,11 +257,13 @@ private fun RoutineCard(
             TimeButton(
                 label = stringResource(R.string.routine_start),
                 time = start,
+                enabled = enabled,
                 onClick = onEditStart,
             )
             TimeButton(
                 label = stringResource(R.string.routine_end),
                 time = end,
+                enabled = enabled,
                 onClick = onEditEnd,
             )
         }
@@ -257,12 +274,14 @@ private fun RoutineCard(
 private fun TimeButton(
     label: String,
     time: LocalTime,
+    enabled: Boolean,
     onClick: () -> Unit,
 ) {
     val formattedTime = time.format(TimeFormatter)
     val timeDescription = stringResource(R.string.time_value_description, label, formattedTime)
     OutlinedButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = Modifier
             .fillMaxWidth()
             .semantics { contentDescription = timeDescription },
@@ -385,6 +404,7 @@ private fun CompletedContent(modifier: Modifier = Modifier) {
 private fun validationText(message: OnboardingValidationMessage): String = when (message) {
     OnboardingValidationMessage.InvalidDailyGoal -> stringResource(R.string.validation_invalid_goal)
     OnboardingValidationMessage.InvalidRoutine -> stringResource(R.string.validation_invalid_routine)
+    OnboardingValidationMessage.SaveFailed -> stringResource(R.string.validation_save_failed)
 }
 
 @Composable
@@ -440,6 +460,44 @@ private fun ErrorOnboardingPreview() {
     WaterTheme {
         OnboardingScreen(
             state = OnboardingUiState(validationMessage = OnboardingValidationMessage.InvalidDailyGoal),
+            onDailyGoalChanged = {},
+            onRoutineStartChanged = {},
+            onRoutineEndChanged = {},
+            onGeneratePlan = {},
+            onConfirmPlan = {},
+        )
+    }
+}
+
+@Preview(name = "Saving settings", showBackground = true)
+@Composable
+private fun SavingOnboardingPreview() {
+    WaterTheme {
+        OnboardingScreen(
+            state = OnboardingUiState(
+                dailyGoalInput = "2400",
+                plan = previewPlan(),
+                isSaving = true,
+            ),
+            onDailyGoalChanged = {},
+            onRoutineStartChanged = {},
+            onRoutineEndChanged = {},
+            onGeneratePlan = {},
+            onConfirmPlan = {},
+        )
+    }
+}
+
+@Preview(name = "Save error", showBackground = true)
+@Composable
+private fun SaveErrorOnboardingPreview() {
+    WaterTheme {
+        OnboardingScreen(
+            state = OnboardingUiState(
+                dailyGoalInput = "2400",
+                plan = previewPlan(),
+                validationMessage = OnboardingValidationMessage.SaveFailed,
+            ),
             onDailyGoalChanged = {},
             onRoutineStartChanged = {},
             onRoutineEndChanged = {},

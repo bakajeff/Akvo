@@ -9,10 +9,12 @@ data class OnboardingUiState(
     val routineEnd: LocalTime = LocalTime.of(23, 0),
     val plan: HydrationPlan? = null,
     val validationMessage: OnboardingValidationMessage? = null,
+    val isSaving: Boolean = false,
     val isCompleted: Boolean = false,
 )
 
 enum class OnboardingValidationMessage {
     InvalidDailyGoal,
     InvalidRoutine,
+    SaveFailed,
 }
