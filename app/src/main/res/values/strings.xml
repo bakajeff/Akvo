@@ -4,6 +4,16 @@
     <string name="formatted_amount_ml">%1$s ml</string>
     <string name="onboarding_title">Set up your hydration</string>
     <string name="onboarding_subtitle">Spread your goal throughout your daily routine.</string>
+    <string name="onboarding_goal_title">Set your daily goal</string>
+    <string name="onboarding_goal_subtitle">Choose an amount that feels realistic for your day.</string>
+    <string name="onboarding_routine_title">When are you usually awake?</string>
+    <string name="onboarding_routine_subtitle">We’ll spread your water intake across this time window.</string>
+    <string name="onboarding_plan_title">Your hydration plan is ready</string>
+    <string name="onboarding_plan_subtitle">Review the suggestion and start when it feels right.</string>
+    <string name="onboarding_schedule_title">Daily schedule</string>
+    <string name="onboarding_continue">Continue</string>
+    <string name="onboarding_back">Previous step</string>
+    <string name="onboarding_step_progress">Step %1$d of %2$d</string>
     <string name="daily_goal_section_title">Daily goal</string>
     <string name="settings_hydration_section">Hydration</string>
     <string name="settings_schedule_section">Schedule</string>
