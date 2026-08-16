@@ -5,6 +5,8 @@
     <string name="onboarding_title">Set up your hydration</string>
     <string name="onboarding_subtitle">Spread your goal throughout your daily routine.</string>
     <string name="daily_goal_section_title">Daily goal</string>
+    <string name="settings_hydration_section">Hydration</string>
+    <string name="settings_schedule_section">Schedule</string>
     <string name="daily_goal_label">Water amount</string>
     <string name="daily_goal_suffix">ml</string>
     <string name="daily_goal_support">You define the goal. Akvo only organizes the schedule.</string>

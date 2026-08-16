@@ -5,24 +5,39 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,7 +49,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,16 +61,11 @@ import com.probablyworks.Akvo.domain.model.HydrationPlan
 import com.probablyworks.Akvo.domain.model.HydrationReminder
 import com.probablyworks.Akvo.domain.repository.SettingsRepository
 import com.probablyworks.Akvo.domain.service.HydrationPlanningEngine
-import com.probablyworks.Akvo.ui.design.DailyGoalField
-import com.probablyworks.Akvo.ui.design.HydrationPlanSummary
-import com.probablyworks.Akvo.ui.design.RoutineFields
-import com.probablyworks.Akvo.ui.design.WaterFeedbackCard
-import com.probablyworks.Akvo.ui.design.WaterPrimaryButton
-import com.probablyworks.Akvo.ui.design.WaterSection
-import com.probablyworks.Akvo.ui.design.WaterSpacing
 import com.probablyworks.Akvo.ui.design.WaterTheme
 import com.probablyworks.Akvo.ui.design.WaterTimePickerDialog
-import com.probablyworks.Akvo.ui.design.WaterTopAppBar
+import com.probablyworks.Akvo.ui.design.formattedAmountMl
+import com.probablyworks.Akvo.ui.design.formattedInterval
+import com.probablyworks.Akvo.ui.design.formattedTime
 import java.time.Duration
 import java.time.LocalTime
 
@@ -121,38 +132,85 @@ fun SettingsScreen(
     onDismissFeedback: () -> Unit = {},
 ) {
     var timeFieldBeingEdited by remember { mutableStateOf<TimeField?>(null) }
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = {
-            WaterTopAppBar(title = stringResource(R.string.settings_title), onBack = onBack)
-        },
-    ) { innerPadding ->
-        when (state) {
-            SettingsUiState.Loading -> CenteredMessage(
-                text = stringResource(R.string.settings_loading),
-                contentPadding = innerPadding,
-                showProgress = true,
-            )
-            SettingsUiState.LoadFailed -> CenteredMessage(
-                text = stringResource(R.string.settings_load_failed),
-                contentPadding = innerPadding,
-                showProgress = false,
-            )
-            is SettingsUiState.Ready -> SettingsContent(
-                state = state,
-                contentPadding = innerPadding,
-                onDailyGoalChanged = onDailyGoalChanged,
-                onEditStart = { timeFieldBeingEdited = TimeField.Start },
-                onEditEnd = { timeFieldBeingEdited = TimeField.End },
-                onNotificationsEnabledChanged = onNotificationsEnabledChanged,
-                onSave = onSave,
-                onDismissFeedback = onDismissFeedback,
-            )
+    var isDailyGoalEditorOpen by remember { mutableStateOf(false) }
+    var dailyGoalDraft by remember { mutableStateOf("") }
+    val colorScheme = MaterialTheme.colorScheme
+    val snackbarHostState = remember { SnackbarHostState() }
+    val readyState = state as? SettingsUiState.Ready
+    val loadFailedMessage = if (state is SettingsUiState.LoadFailed) {
+        stringResource(R.string.settings_load_failed)
+    } else {
+        null
+    }
+    val validation = readyState?.validation
+    val feedback = readyState?.feedback
+    val validationSnackbarMessage = if (validation != null) validationMessageFor(validation) else null
+    val feedbackSnackbarMessage = if (feedback != null) feedbackMessageFor(feedback) else null
+
+    LaunchedEffect(loadFailedMessage) {
+        if (loadFailedMessage != null) {
+            snackbarHostState.showSnackbar(loadFailedMessage)
+        }
+    }
+    LaunchedEffect(validationSnackbarMessage) {
+        if (validationSnackbarMessage != null) {
+            snackbarHostState.showSnackbar(validationSnackbarMessage)
+        }
+    }
+    LaunchedEffect(feedbackSnackbarMessage) {
+        if (feedbackSnackbarMessage != null) {
+            snackbarHostState.showSnackbar(feedbackSnackbarMessage)
+            onDismissFeedback()
         }
     }
 
-    val readyState = state as? SettingsUiState.Ready
+    MaterialTheme(
+        colorScheme = colorScheme,
+        typography = Typography(),
+        shapes = Shapes(),
+    ) {
+        Scaffold(
+            modifier = modifier.fillMaxSize(),
+            contentWindowInsets = WindowInsets.safeDrawing,
+            topBar = {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.settings_title)) },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.back_description),
+                            )
+                        }
+                    },
+                )
+            },
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        ) { innerPadding ->
+            when (state) {
+                SettingsUiState.Loading -> CenteredMessage(
+                    text = stringResource(R.string.settings_loading),
+                    contentPadding = innerPadding,
+                )
+                SettingsUiState.LoadFailed -> Box(
+                    modifier = Modifier.fillMaxSize().padding(innerPadding),
+                )
+                is SettingsUiState.Ready -> SettingsContent(
+                    state = state,
+                    contentPadding = innerPadding,
+                    onEditDailyGoal = {
+                        dailyGoalDraft = state.dailyGoalInput
+                        isDailyGoalEditorOpen = true
+                    },
+                    onEditStart = { timeFieldBeingEdited = TimeField.Start },
+                    onEditEnd = { timeFieldBeingEdited = TimeField.End },
+                    onNotificationsEnabledChanged = onNotificationsEnabledChanged,
+                    onSave = onSave,
+                )
+            }
+        }
+    }
+
     if (readyState?.showDiscardDialog == true) {
         AlertDialog(
             onDismissRequest = onContinueEditing,
@@ -172,6 +230,38 @@ fun SettingsScreen(
     }
 
     if (readyState != null) {
+        if (isDailyGoalEditorOpen) {
+            AlertDialog(
+                onDismissRequest = { isDailyGoalEditorOpen = false },
+                title = { Text(stringResource(R.string.daily_goal_section_title)) },
+                text = {
+                    OutlinedTextField(
+                        value = dailyGoalDraft,
+                        onValueChange = { dailyGoalDraft = it },
+                        label = { Text(stringResource(R.string.daily_goal_label)) },
+                        suffix = { Text(stringResource(R.string.daily_goal_suffix)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Done,
+                        ),
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            onDailyGoalChanged(dailyGoalDraft)
+                            isDailyGoalEditorOpen = false
+                        },
+                    ) { Text(stringResource(R.string.time_picker_confirm)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { isDailyGoalEditorOpen = false }) {
+                        Text(stringResource(R.string.time_picker_cancel))
+                    }
+                },
+            )
+        }
         timeFieldBeingEdited?.let { field ->
             val isStart = field == TimeField.Start
             WaterTimePickerDialog(
@@ -194,156 +284,217 @@ fun SettingsScreen(
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private fun SettingsContent(
     state: SettingsUiState.Ready,
     contentPadding: PaddingValues,
-    onDailyGoalChanged: (String) -> Unit,
+    onEditDailyGoal: () -> Unit,
     onEditStart: () -> Unit,
     onEditEnd: () -> Unit,
     onNotificationsEnabledChanged: (Boolean) -> Unit,
     onSave: () -> Unit,
-    onDismissFeedback: () -> Unit,
 ) {
+    var isScheduleExpanded by remember(state.plan) { mutableStateOf(false) }
+    val hydrationItemCount = 3
+    val settingsColors = ListItemDefaults.colors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    )
+    val dailyGoal = state.dailyGoalInput.toIntOrNull()
+    val dailyGoalDisplay = if (dailyGoal != null) formattedAmountMl(dailyGoal) else state.dailyGoalInput
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            start = 24.dp,
-            top = contentPadding.calculateTopPadding() + 20.dp,
-            end = 24.dp,
-            bottom = contentPadding.calculateBottomPadding() + 28.dp,
+            start = 16.dp,
+            top = contentPadding.calculateTopPadding() + 8.dp,
+            end = 16.dp,
+            bottom = contentPadding.calculateBottomPadding() + 16.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(WaterSpacing.Large),
+        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
     ) {
         item {
-            WaterSection {
-                DailyGoalField(
-                    value = state.dailyGoalInput,
-                    isError = state.validation == SettingsValidation.InvalidDailyGoal,
-                    enabled = !state.isSaving,
-                    onValueChanged = onDailyGoalChanged,
-                )
-                HorizontalDivider()
-                RoutineFields(
-                    start = state.routineStart,
-                    end = state.routineEnd,
-                    enabled = !state.isSaving,
-                    onEditStart = onEditStart,
-                    onEditEnd = onEditEnd,
-                )
-            }
-        }
-        item {
-            ReminderPreferenceCard(
-                enabled = state.notificationsEnabled,
-                controlsEnabled = !state.isSaving,
-                onEnabledChanged = onNotificationsEnabledChanged,
+            Text(
+                text = stringResource(R.string.settings_hydration_section),
+                modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 4.dp),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.titleSmall,
             )
         }
-        state.validation?.let { validation ->
-            item { SettingsValidationCard(validation) }
+        item {
+            SegmentedListItem(
+                onClick = onEditDailyGoal,
+                enabled = !state.isSaving,
+                shapes = ListItemDefaults.segmentedShapes(index = 0, count = hydrationItemCount),
+                colors = settingsColors,
+                supportingContent = {
+                    Text(
+                        stringResource(
+                            if (state.validation == SettingsValidation.InvalidDailyGoal) {
+                                R.string.validation_invalid_goal
+                            } else {
+                                R.string.daily_goal_support
+                            },
+                        ),
+                    )
+                },
+                trailingContent = { Text(dailyGoalDisplay) },
+            ) { Text(stringResource(R.string.daily_goal_section_title)) }
         }
-        state.feedback?.let { feedback ->
-            item { SettingsFeedbackCard(feedback, onDismissFeedback) }
+        item {
+            val startTime = formattedTime(state.routineStart)
+            val startDescription = stringResource(
+                R.string.time_value_description,
+                stringResource(R.string.routine_start),
+                startTime,
+            )
+            SegmentedListItem(
+                onClick = onEditStart,
+                enabled = !state.isSaving,
+                shapes = ListItemDefaults.segmentedShapes(index = 1, count = hydrationItemCount),
+                colors = settingsColors,
+                modifier = Modifier.semantics { contentDescription = startDescription },
+                supportingContent = { Text(stringResource(R.string.routine_section_title)) },
+                trailingContent = { Text(startTime) },
+            ) { Text(stringResource(R.string.routine_start)) }
+        }
+        item {
+            val endTime = formattedTime(state.routineEnd)
+            val endDescription = stringResource(
+                R.string.time_value_description,
+                stringResource(R.string.routine_end),
+                endTime,
+            )
+            SegmentedListItem(
+                onClick = onEditEnd,
+                enabled = !state.isSaving,
+                shapes = ListItemDefaults.segmentedShapes(index = 2, count = hydrationItemCount),
+                colors = settingsColors,
+                modifier = Modifier.semantics { contentDescription = endDescription },
+                supportingContent = { Text(stringResource(R.string.routine_section_title)) },
+                trailingContent = { Text(endTime) },
+            ) { Text(stringResource(R.string.routine_end)) }
+        }
+        item {
+            Text(
+                text = stringResource(R.string.reminders_title),
+                modifier = Modifier.padding(start = 8.dp, top = 24.dp, bottom = 4.dp),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.titleSmall,
+            )
+        }
+        item {
+            val description = stringResource(R.string.settings_reminders_switch_description)
+            SegmentedListItem(
+                checked = state.notificationsEnabled,
+                onCheckedChange = onNotificationsEnabledChanged,
+                enabled = !state.isSaving,
+                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                colors = settingsColors,
+                supportingContent = { Text(stringResource(R.string.settings_reminders_description)) },
+                trailingContent = {
+                    Switch(
+                        checked = state.notificationsEnabled,
+                        onCheckedChange = null,
+                        modifier = Modifier.semantics { contentDescription = description },
+                    )
+                },
+            ) { Text(stringResource(R.string.reminders_title)) }
         }
         state.plan?.let { plan ->
-            item { HydrationPlanSummary(plan) }
+            val planItemCount = 1 + if (isScheduleExpanded) plan.reminders.size else 0
+            item {
+                Text(
+                    text = stringResource(R.string.settings_schedule_section),
+                    modifier = Modifier.padding(start = 8.dp, top = 24.dp, bottom = 4.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
+            item {
+                SegmentedListItem(
+                    onClick = { isScheduleExpanded = !isScheduleExpanded },
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = planItemCount),
+                    colors = settingsColors,
+                    supportingContent = {
+                        Column {
+                            Text(stringResource(R.string.suggested_dose, plan.suggestedDoseMl))
+                            Text(formattedInterval(plan.interval))
+                        }
+                    },
+                    trailingContent = {
+                        Text(stringResource(if (isScheduleExpanded) R.string.hide_schedule else R.string.show_schedule))
+                    },
+                ) { Text(stringResource(R.string.suggested_plan_title)) }
+            }
+            if (isScheduleExpanded) {
+                items(plan.reminders.size) { index ->
+                    val reminder = plan.reminders[index]
+                    SegmentedListItem(
+                        shapes = ListItemDefaults.segmentedShapes(
+                            index = index + 1,
+                            count = planItemCount,
+                        ),
+                        colors = settingsColors,
+                        trailingContent = { Text(formattedAmountMl(reminder.amountMl)) },
+                    ) { Text(formattedTime(reminder.time)) }
+                }
+            }
         }
         if (state.hasUnsavedChanges) {
             item {
                 Text(
                     text = stringResource(R.string.settings_unsaved_changes),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 16.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
                 )
             }
         }
         item {
-            WaterPrimaryButton(
-                text = stringResource(R.string.settings_save),
+            Button(
                 onClick = onSave,
-                enabled = state.hasUnsavedChanges,
-                loading = state.isSaving,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ReminderPreferenceCard(
-    enabled: Boolean,
-    controlsEnabled: Boolean,
-    onEnabledChanged: (Boolean) -> Unit,
-) {
-    val description = stringResource(R.string.settings_reminders_switch_description)
-    WaterSection {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(R.string.reminders_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = stringResource(R.string.settings_reminders_description),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                enabled = state.hasUnsavedChanges && !state.isSaving,
+            ) {
+                if (state.isSaving) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    Text(stringResource(R.string.settings_save))
+                }
             }
-            Switch(
-                checked = enabled,
-                onCheckedChange = onEnabledChanged,
-                enabled = controlsEnabled,
-                modifier = Modifier.semantics { contentDescription = description },
-            )
         }
     }
-}
-
-@Composable
-private fun SettingsValidationCard(validation: SettingsValidation) {
-    val text = when (validation) {
-        SettingsValidation.InvalidDailyGoal -> stringResource(R.string.validation_invalid_goal)
-        SettingsValidation.InvalidRoutine -> stringResource(R.string.validation_invalid_routine)
-    }
-    WaterFeedbackCard(message = text)
-}
-
-@Composable
-private fun SettingsFeedbackCard(
-    feedback: SettingsFeedback,
-    onDismiss: () -> Unit,
-) {
-    val text = when (feedback) {
-        SettingsFeedback.Saved -> stringResource(R.string.settings_saved)
-        SettingsFeedback.SaveFailed -> stringResource(R.string.settings_save_failed)
-        SettingsFeedback.RemindersUpdateFailed -> stringResource(R.string.settings_reminders_update_failed)
-        SettingsFeedback.NotificationPermissionRequired ->
-            stringResource(R.string.settings_permission_required)
-    }
-    WaterFeedbackCard(
-        message = text,
-        isError = feedback != SettingsFeedback.Saved,
-        onDismiss = onDismiss,
-    )
 }
 
 @Composable
 private fun CenteredMessage(
     text: String,
     contentPadding: PaddingValues,
-    showProgress: Boolean,
 ) {
     Column(
         modifier = Modifier.fillMaxSize().padding(contentPadding).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        if (showProgress) CircularProgressIndicator()
+        CircularProgressIndicator()
         Text(text = text)
     }
+}
+
+@Composable
+private fun validationMessageFor(validation: SettingsValidation): String = when (validation) {
+    SettingsValidation.InvalidDailyGoal -> stringResource(R.string.validation_invalid_goal)
+    SettingsValidation.InvalidRoutine -> stringResource(R.string.validation_invalid_routine)
+}
+
+@Composable
+private fun feedbackMessageFor(feedback: SettingsFeedback): String = when (feedback) {
+    SettingsFeedback.Saved -> stringResource(R.string.settings_saved)
+    SettingsFeedback.SaveFailed -> stringResource(R.string.settings_save_failed)
+    SettingsFeedback.RemindersUpdateFailed -> stringResource(R.string.settings_reminders_update_failed)
+    SettingsFeedback.NotificationPermissionRequired -> stringResource(R.string.settings_permission_required)
 }
 
 private enum class TimeField { Start, End }
