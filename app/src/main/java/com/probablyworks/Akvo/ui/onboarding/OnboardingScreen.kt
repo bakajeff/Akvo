@@ -193,7 +193,7 @@ private fun Header() {
 }
 
 @Composable
-private fun DailyGoalCard(
+internal fun DailyGoalCard(
     value: String,
     isError: Boolean,
     enabled: Boolean,
@@ -235,7 +235,7 @@ private fun DailyGoalCard(
 }
 
 @Composable
-private fun RoutineCard(
+internal fun RoutineCard(
     start: LocalTime,
     end: LocalTime,
     enabled: Boolean,
@@ -323,7 +323,7 @@ private fun ValidationCard(message: OnboardingValidationMessage) {
 }
 
 @Composable
-private fun PlanPreview(plan: HydrationPlan) {
+internal fun PlanPreview(plan: HydrationPlan) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,

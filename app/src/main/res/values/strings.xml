@@ -46,6 +46,7 @@
     <string name="dismiss">Dismiss</string>
     <string name="today_entries">Today’s entries</string>
     <string name="view_history">View history</string>
+    <string name="open_settings">Settings</string>
     <string name="no_entries_today">No water logged yet.</string>
     <string name="entry_amount">%1$d ml</string>
     <string name="reminders_title">Reminders</string>
@@ -79,4 +80,20 @@
     <string name="history_previous_day_description">Previous day</string>
     <string name="history_next_day_description">Next day</string>
     <string name="history_delete_description">Delete %1$d ml entry</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_back">Back</string>
+    <string name="settings_loading">Loading settings…</string>
+    <string name="settings_load_failed">Settings couldn’t be loaded. Please go back and try again.</string>
+    <string name="settings_reminders_description">Receive hydration notifications based on this routine.</string>
+    <string name="settings_reminders_switch_description">Hydration reminders</string>
+    <string name="settings_unsaved_changes">You have unsaved changes.</string>
+    <string name="settings_save">Save changes</string>
+    <string name="settings_saved">Settings saved.</string>
+    <string name="settings_save_failed">Settings couldn’t be saved. Your changes are still here.</string>
+    <string name="settings_reminders_update_failed">Settings were saved, but reminders couldn’t be updated and have been disabled.</string>
+    <string name="settings_permission_required">Notification permission is required to enable reminders.</string>
+    <string name="settings_discard_title">Discard changes?</string>
+    <string name="settings_discard_message">Your unsaved changes will be lost.</string>
+    <string name="settings_continue_editing">Continue editing</string>
+    <string name="settings_discard_confirm">Discard</string>
 </resources>

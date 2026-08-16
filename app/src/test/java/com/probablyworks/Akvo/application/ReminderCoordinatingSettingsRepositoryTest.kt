@@ -43,13 +43,40 @@ class ReminderCoordinatingSettingsRepositoryTest {
         }
         val repository = repository(delegate, scheduler)
 
-        assertThrows(IllegalStateException::class.java) {
+        assertThrows(ReminderSchedulingException::class.java) {
             kotlinx.coroutines.runBlocking { repository.setNotificationsEnabled(true) }
         }
 
         assertEquals(listOf(true, false), delegate.notificationUpdates)
         assertFalse(delegate.currentSettings().notificationsEnabled)
         assertEquals(1, scheduler.cancelCalls)
+    }
+
+    @Test
+    fun `saving changed disabled settings does not touch scheduler`() = runTest {
+        val delegate = FakeSettingsRepository(settings(enabled = false))
+        val scheduler = FakeReminderScheduler()
+        val repository = repository(delegate, scheduler)
+
+        repository.saveSettings(settings(goalMl = 2600, enabled = false))
+
+        assertEquals(2600, delegate.currentSettings().dailyGoalMl)
+        assertEquals(0, scheduler.cancelCalls)
+        assertEquals(emptyList<Any>(), scheduler.receivedSchedules)
+    }
+
+    @Test
+    fun `saving identical settings has no persistence or scheduler side effects`() = runTest {
+        val current = settings(enabled = true)
+        val delegate = FakeSettingsRepository(current)
+        val scheduler = FakeReminderScheduler()
+        val repository = repository(delegate, scheduler)
+
+        repository.saveSettings(current)
+
+        assertEquals(0, delegate.saveAttempts)
+        assertEquals(0, scheduler.cancelCalls)
+        assertEquals(emptyList<Any>(), scheduler.receivedSchedules)
     }
 
     private fun repository(

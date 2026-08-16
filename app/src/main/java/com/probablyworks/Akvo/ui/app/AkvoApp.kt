@@ -27,6 +27,7 @@ import com.probablyworks.Akvo.domain.service.TimeZoneProvider
 import com.probablyworks.Akvo.ui.home.HomeRoute
 import com.probablyworks.Akvo.ui.history.HistoryRoute
 import com.probablyworks.Akvo.ui.onboarding.OnboardingRoute
+import com.probablyworks.Akvo.ui.settings.SettingsRoute
 
 @Composable
 fun AkvoApp(
@@ -64,12 +65,20 @@ fun AkvoApp(
                 timeZoneProvider = timeZoneProvider,
                 notificationPermissionChecker = notificationPermissionChecker,
                 onOpenHistory = { destination = AppDestination.History },
+                onOpenSettings = { destination = AppDestination.Settings },
                 modifier = modifier,
             )
             AppDestination.History -> HistoryRoute(
                 hydrationRepository = hydrationRepository,
                 clock = clock,
                 timeZoneProvider = timeZoneProvider,
+                onBack = { destination = AppDestination.Home },
+                modifier = modifier,
+            )
+            AppDestination.Settings -> SettingsRoute(
+                settingsRepository = settingsRepository,
+                hydrationPlanningEngine = hydrationPlanningEngine,
+                notificationPermissionChecker = notificationPermissionChecker,
                 onBack = { destination = AppDestination.Home },
                 modifier = modifier,
             )
@@ -80,6 +89,7 @@ fun AkvoApp(
 private enum class AppDestination {
     Home,
     History,
+    Settings,
 }
 
 @Composable
