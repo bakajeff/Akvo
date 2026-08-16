@@ -5,10 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.probablyworks.Akvo.AkvoApplication
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 
 class HydrationActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -25,23 +21,20 @@ class HydrationActionReceiver : BroadcastReceiver() {
         }
 
         val application = context.applicationContext as AkvoApplication
-        val pendingResult = goAsync()
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try {
-                when (intent.action) {
-                    ReminderIntentContract.ActionDrank -> {
-                        application.appContainer.recordReminderConsumption(reminderId, amountMl)
-                    }
-                    ReminderIntentContract.ActionSnooze -> {
-                        application.appContainer.snoozeHydrationReminder(reminderId, amountMl)
-                    }
-                }
-                application.appContainer.hydrationNotificationPublisher.dismiss(notificationId)
-            } catch (exception: Exception) {
+        launchAsync(
+            onError = { exception ->
                 Log.e(LogTag, "Hydration notification action failed.", exception)
-            } finally {
-                pendingResult.finish()
+            },
+        ) {
+            when (intent.action) {
+                ReminderIntentContract.ActionDrank -> {
+                    application.appContainer.recordReminderConsumption(reminderId, amountMl)
+                }
+                ReminderIntentContract.ActionSnooze -> {
+                    application.appContainer.snoozeHydrationReminder(reminderId, amountMl)
+                }
             }
+            application.appContainer.hydrationNotificationPublisher.dismiss(notificationId)
         }
     }
 

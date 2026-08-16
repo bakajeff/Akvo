@@ -4,10 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.probablyworks.Akvo.AkvoApplication
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 
 class HydrationReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -27,15 +23,9 @@ class HydrationReminderReceiver : BroadcastReceiver() {
             notificationId = reminderId.hashCode(),
         )
 
-        val pendingResult = goAsync()
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try {
-                refreshReminderSchedule(application.appContainer)
-            } catch (_: Exception) {
-                // A later app resume or alarm will retry schedule reconciliation.
-            } finally {
-                pendingResult.finish()
-            }
+        // A later app resume or alarm retries a failed best-effort refresh.
+        launchAsync {
+            refreshReminderSchedule(application.appContainer)
         }
     }
 }

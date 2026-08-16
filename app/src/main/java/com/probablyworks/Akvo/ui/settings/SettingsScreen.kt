@@ -56,11 +56,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.probablyworks.Akvo.R
-import com.probablyworks.Akvo.data.reminder.AndroidNotificationPermissionChecker
 import com.probablyworks.Akvo.domain.model.HydrationPlan
 import com.probablyworks.Akvo.domain.model.HydrationReminder
 import com.probablyworks.Akvo.domain.repository.SettingsRepository
 import com.probablyworks.Akvo.domain.service.HydrationPlanningEngine
+import com.probablyworks.Akvo.domain.service.NotificationPermissionChecker
 import com.probablyworks.Akvo.ui.design.WaterTheme
 import com.probablyworks.Akvo.ui.design.WaterTimePickerDialog
 import com.probablyworks.Akvo.ui.design.formattedAmountMl
@@ -73,7 +73,7 @@ import java.time.LocalTime
 fun SettingsRoute(
     settingsRepository: SettingsRepository,
     hydrationPlanningEngine: HydrationPlanningEngine,
-    notificationPermissionChecker: AndroidNotificationPermissionChecker,
+    notificationPermissionChecker: NotificationPermissionChecker,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {

@@ -9,10 +9,11 @@ import android.net.Uri
 import androidx.core.app.NotificationCompat
 import com.probablyworks.Akvo.MainActivity
 import com.probablyworks.Akvo.R
+import com.probablyworks.Akvo.domain.service.NotificationPermissionChecker
 
 class HydrationNotificationPublisher(
     context: Context,
-    private val permissionChecker: AndroidNotificationPermissionChecker,
+    private val permissionChecker: NotificationPermissionChecker,
 ) {
     private val appContext = context.applicationContext
     private val notificationManager = appContext.getSystemService(NotificationManager::class.java)

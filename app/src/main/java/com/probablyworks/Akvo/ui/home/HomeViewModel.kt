@@ -13,6 +13,7 @@ import com.probablyworks.Akvo.domain.service.HydrationPlanningEngine
 import com.probablyworks.Akvo.domain.service.TimeZoneProvider
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -69,6 +70,8 @@ class HomeViewModel(
             try {
                 addHydrationEntry(amountMl)
                 refreshCurrentDay()
+            } catch (exception: CancellationException) {
+                throw exception
             } catch (_: Exception) {
                 interactionState.update { it.copy(addError = true) }
             } finally {
@@ -113,6 +116,8 @@ class HomeViewModel(
         viewModelScope.launch {
             try {
                 settingsRepository.setNotificationsEnabled(enabled)
+            } catch (exception: CancellationException) {
+                throw exception
             } catch (_: Exception) {
                 interactionState.update { it.copy(reminderError = ReminderUiError.UpdateFailed) }
             } finally {

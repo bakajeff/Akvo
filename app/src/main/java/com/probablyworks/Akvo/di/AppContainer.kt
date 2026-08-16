@@ -25,6 +25,7 @@ import com.probablyworks.Akvo.domain.service.Clock
 import com.probablyworks.Akvo.domain.service.BalancedHydrationPlanningEngine
 import com.probablyworks.Akvo.domain.service.HydrationPlanningEngine
 import com.probablyworks.Akvo.domain.service.IdGenerator
+import com.probablyworks.Akvo.domain.service.NotificationPermissionChecker
 import com.probablyworks.Akvo.domain.service.TimeZoneProvider
 
 class AppContainer(context: Context) {
@@ -32,7 +33,8 @@ class AppContainer(context: Context) {
     val idGenerator: IdGenerator = RandomIdGenerator()
     val timeZoneProvider: TimeZoneProvider = SystemTimeZoneProvider()
     val hydrationPlanningEngine: HydrationPlanningEngine = BalancedHydrationPlanningEngine()
-    val notificationPermissionChecker = AndroidNotificationPermissionChecker(context)
+    val notificationPermissionChecker: NotificationPermissionChecker =
+        AndroidNotificationPermissionChecker(context)
     private val reminderScheduler = AndroidReminderScheduler(
         context = context,
         scheduleCalculator = ReminderScheduleCalculator(clock, timeZoneProvider),

@@ -2,8 +2,6 @@
     <string name="app_name">Akvo</string>
     <string name="back_description">Go back</string>
     <string name="formatted_amount_ml">%1$s ml</string>
-    <string name="onboarding_title">Set up your hydration</string>
-    <string name="onboarding_subtitle">Spread your goal throughout your daily routine.</string>
     <string name="onboarding_goal_title">Set your daily goal</string>
     <string name="onboarding_goal_subtitle">Choose an amount that feels realistic for your day.</string>
     <string name="onboarding_routine_title">When are you usually awake?</string>
@@ -67,7 +65,6 @@
     <string name="notification_action_drank">Drank</string>
     <string name="notification_action_snooze">Snooze</string>
     <string name="history_title">History</string>
-    <string name="history_today">Today</string>
     <string name="history_total">Total</string>
     <string name="history_entries_title">Entries</string>
     <string name="history_empty_title">No entries</string>

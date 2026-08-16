@@ -10,6 +10,7 @@ import com.probablyworks.Akvo.domain.service.TimeZoneProvider
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -94,6 +95,8 @@ class HistoryViewModel(
             try {
                 hydrationRepository.deleteEntry(entry.id)
                 interaction.update { it.copy(pendingDelete = null) }
+            } catch (exception: CancellationException) {
+                throw exception
             } catch (_: Exception) {
                 interaction.update {
                     it.copy(

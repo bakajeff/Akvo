@@ -22,7 +22,7 @@ class ReminderCoordinatingSettingsRepository(
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Exception) {
-            rollbackEnabledState(settings)
+            disableRemindersAfterFailure(settings)
             throw ReminderSchedulingException(exception)
         }
     }
@@ -38,7 +38,7 @@ class ReminderCoordinatingSettingsRepository(
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Exception) {
-            rollbackEnabledState(updated)
+            disableRemindersAfterFailure(updated)
             throw ReminderSchedulingException(exception)
         }
     }
@@ -52,11 +52,16 @@ class ReminderCoordinatingSettingsRepository(
         else -> false
     }
 
-    private suspend fun rollbackEnabledState(settings: HydrationSettings) {
-        if (!settings.notificationsEnabled) return
-        delegate.setNotificationsEnabled(false)
-        runCatching {
+    private suspend fun disableRemindersAfterFailure(settings: HydrationSettings) {
+        if (settings.notificationsEnabled) {
+            delegate.setNotificationsEnabled(false)
+        }
+        try {
             reminderCoordinator.reconcile(settings.copy(notificationsEnabled = false))
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (_: Exception) {
+            // The persisted disabled state keeps later reconciliation fail closed.
         }
     }
 }

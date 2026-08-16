@@ -15,6 +15,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
@@ -156,6 +157,22 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `cancelled add is not presented as a repository failure`() = runTest {
+        val repository = FakeHydrationRepository().apply {
+            addError = CancellationException("cancelled")
+        }
+        val viewModel = createViewModel(FakeSettingsRepository(validSettings()), repository)
+        runCurrent()
+
+        viewModel.addWater(300)
+        runCurrent()
+
+        val state = viewModel.uiState.value as HomeUiState.Ready
+        assertFalse(state.addError)
+        assertFalse(state.isAdding)
+    }
+
+    @Test
     fun `resume refresh changes observation to the new local day`() = runTest {
         val clock = MutableClock(Instant.parse("2026-08-16T02:59:59Z"))
         val repository = FakeHydrationRepository(
@@ -274,6 +291,23 @@ class HomeViewModelTest {
         val state = viewModel.uiState.value as HomeUiState.Ready
         assertFalse(state.settings.notificationsEnabled)
         assertEquals(ReminderUiError.UpdateFailed, state.reminderError)
+        assertFalse(state.isUpdatingReminders)
+    }
+
+    @Test
+    fun `cancelled reminder update is not presented as a scheduling failure`() = runTest {
+        val settingsRepository = FakeSettingsRepository(validSettings()).apply {
+            notificationUpdateError = CancellationException("cancelled")
+        }
+        val viewModel = createViewModel(settingsRepository)
+        runCurrent()
+
+        viewModel.onNotificationPermissionChecked(true)
+        viewModel.setRemindersEnabled(true)
+        runCurrent()
+
+        val state = viewModel.uiState.value as HomeUiState.Ready
+        assertEquals(null, state.reminderError)
         assertFalse(state.isUpdatingReminders)
     }
 

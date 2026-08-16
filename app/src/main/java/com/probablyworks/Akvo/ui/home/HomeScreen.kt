@@ -54,7 +54,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.probablyworks.Akvo.R
 import com.probablyworks.Akvo.application.AddHydrationEntry
-import com.probablyworks.Akvo.data.reminder.AndroidNotificationPermissionChecker
 import com.probablyworks.Akvo.domain.model.HydrationEntry
 import com.probablyworks.Akvo.domain.model.HydrationPlan
 import com.probablyworks.Akvo.domain.model.HydrationReminder
@@ -63,6 +62,7 @@ import com.probablyworks.Akvo.domain.repository.HydrationRepository
 import com.probablyworks.Akvo.domain.repository.SettingsRepository
 import com.probablyworks.Akvo.domain.service.Clock
 import com.probablyworks.Akvo.domain.service.HydrationPlanningEngine
+import com.probablyworks.Akvo.domain.service.NotificationPermissionChecker
 import com.probablyworks.Akvo.domain.service.TimeZoneProvider
 import com.probablyworks.Akvo.ui.design.WaterCircularWavyProgressIndicator
 import com.probablyworks.Akvo.ui.design.WaterSpacing
@@ -84,7 +84,7 @@ fun HomeRoute(
     hydrationPlanningEngine: HydrationPlanningEngine,
     settingsRepository: SettingsRepository,
     timeZoneProvider: TimeZoneProvider,
-    notificationPermissionChecker: AndroidNotificationPermissionChecker,
+    notificationPermissionChecker: NotificationPermissionChecker,
     onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,

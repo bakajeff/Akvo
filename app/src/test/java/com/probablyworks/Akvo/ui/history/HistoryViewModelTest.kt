@@ -9,6 +9,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -190,6 +191,25 @@ class HistoryViewModelTest {
         viewModel.dismissError()
         runCurrent()
         assertNull(viewModel.readyState().error)
+    }
+
+    @Test
+    fun `cancelled deletion is not presented as a repository failure`() = runTest {
+        val target = entry(300, "2026-08-15T10:00:00Z", 1)
+        val repository = FakeHydrationRepository(listOf(target)).apply {
+            deleteError = CancellationException("cancelled")
+        }
+        val viewModel = createViewModel(repository)
+        runCurrent()
+
+        viewModel.requestDelete(target.id)
+        viewModel.confirmDelete()
+        runCurrent()
+
+        val state = viewModel.readyState()
+        assertNull(state.error)
+        assertEquals(target, state.pendingDelete)
+        assertFalse(state.isDeleting)
     }
 
     private fun createViewModel(repository: FakeHydrationRepository) = HistoryViewModel(

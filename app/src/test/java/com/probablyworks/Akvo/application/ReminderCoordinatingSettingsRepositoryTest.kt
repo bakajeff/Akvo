@@ -53,6 +53,22 @@ class ReminderCoordinatingSettingsRepositoryTest {
     }
 
     @Test
+    fun `failed cancellation remains fail closed and retries cleanup`() {
+        val delegate = FakeSettingsRepository(settings(enabled = true))
+        val scheduler = FakeReminderScheduler().apply {
+            cancelError = IllegalStateException("alarm")
+        }
+        val repository = repository(delegate, scheduler)
+
+        assertThrows(ReminderSchedulingException::class.java) {
+            kotlinx.coroutines.runBlocking { repository.setNotificationsEnabled(false) }
+        }
+
+        assertFalse(delegate.currentSettings().notificationsEnabled)
+        assertEquals(2, scheduler.cancelCalls)
+    }
+
+    @Test
     fun `saving changed disabled settings does not touch scheduler`() = runTest {
         val delegate = FakeSettingsRepository(settings(enabled = false))
         val scheduler = FakeReminderScheduler()

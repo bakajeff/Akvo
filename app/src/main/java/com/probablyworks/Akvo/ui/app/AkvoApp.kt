@@ -18,11 +18,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.probablyworks.Akvo.R
 import com.probablyworks.Akvo.application.AddHydrationEntry
-import com.probablyworks.Akvo.data.reminder.AndroidNotificationPermissionChecker
 import com.probablyworks.Akvo.domain.repository.HydrationRepository
 import com.probablyworks.Akvo.domain.repository.SettingsRepository
 import com.probablyworks.Akvo.domain.service.Clock
 import com.probablyworks.Akvo.domain.service.HydrationPlanningEngine
+import com.probablyworks.Akvo.domain.service.NotificationPermissionChecker
 import com.probablyworks.Akvo.domain.service.TimeZoneProvider
 import com.probablyworks.Akvo.ui.home.HomeRoute
 import com.probablyworks.Akvo.ui.history.HistoryRoute
@@ -37,7 +37,7 @@ fun AkvoApp(
     settingsRepository: SettingsRepository,
     hydrationPlanningEngine: HydrationPlanningEngine,
     timeZoneProvider: TimeZoneProvider,
-    notificationPermissionChecker: AndroidNotificationPermissionChecker,
+    notificationPermissionChecker: NotificationPermissionChecker,
     modifier: Modifier = Modifier,
 ) {
     val rootViewModel: RootViewModel = viewModel { RootViewModel(settingsRepository) }
