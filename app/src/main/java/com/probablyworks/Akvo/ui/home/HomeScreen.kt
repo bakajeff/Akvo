@@ -1,40 +1,51 @@
 package com.probablyworks.Akvo.ui.home
 
 import android.Manifest
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -53,15 +64,17 @@ import com.probablyworks.Akvo.domain.repository.SettingsRepository
 import com.probablyworks.Akvo.domain.service.Clock
 import com.probablyworks.Akvo.domain.service.HydrationPlanningEngine
 import com.probablyworks.Akvo.domain.service.TimeZoneProvider
+import com.probablyworks.Akvo.ui.design.WaterCircularWavyProgressIndicator
+import com.probablyworks.Akvo.ui.design.WaterSpacing
 import com.probablyworks.Akvo.ui.design.WaterTheme
+import com.probablyworks.Akvo.ui.design.formattedAmountMl
+import com.probablyworks.Akvo.ui.design.formattedPercent
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.UUID
-import kotlin.math.roundToInt
 
 @Composable
 fun HomeRoute(
@@ -138,9 +151,6 @@ fun HomeScreen(
                 contentPadding = innerPadding,
                 onAddWater = onAddWater,
                 onDismissError = onDismissError,
-                onSetRemindersEnabled = onSetRemindersEnabled,
-                onRequestNotificationPermission = onRequestNotificationPermission,
-                onDismissReminderError = onDismissReminderError,
                 onOpenHistory = onOpenHistory,
                 onOpenSettings = onOpenSettings,
             )
@@ -154,196 +164,144 @@ private fun HomeContent(
     contentPadding: PaddingValues,
     onAddWater: (Int) -> Unit,
     onDismissError: () -> Unit,
-    onSetRemindersEnabled: (Boolean) -> Unit,
-    onRequestNotificationPermission: () -> Unit,
-    onDismissReminderError: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(contentPadding)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+    val haptics = LocalHapticFeedback.current
+    val colorScheme = MaterialTheme.colorScheme
+    val addWaterWithFeedback: (Int) -> Unit = { amount ->
+        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        onAddWater(amount)
+    }
+    MaterialTheme(
+        colorScheme = colorScheme,
+        typography = Typography(),
+        shapes = Shapes(),
     ) {
-        Text(
-            text = stringResource(R.string.home_title),
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.SemiBold,
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(contentPadding)
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onOpenSettings) {
-                Text(stringResource(R.string.open_settings))
-            }
-            TextButton(onClick = onOpenHistory) {
-                Text(stringResource(R.string.view_history))
+            Text(
+                text = stringResource(R.string.home_title),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Row {
+                IconButton(onClick = onOpenHistory) {
+                    Icon(
+                        imageVector = Icons.Outlined.History,
+                        contentDescription = stringResource(R.string.home_history_description),
+                    )
+                }
+                IconButton(onClick = onOpenSettings) {
+                    Icon(
+                        imageVector = Icons.Outlined.Settings,
+                        contentDescription = stringResource(R.string.home_settings_description),
+                    )
+                }
             }
         }
-        ProgressCard(state)
-        if (state.addError) ErrorCard(onDismissError)
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(WaterSpacing.ExtraLarge),
             ) {
-                Text(
-                    text = stringResource(R.string.quick_add_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
+                HydrationProgress(state)
+                if (state.addError) {
+                    Snackbar(
+                        action = {
+                            TextButton(onClick = onDismissError) {
+                                Text(stringResource(R.string.dismiss))
+                            }
+                        },
+                    ) { Text(stringResource(R.string.add_water_failed)) }
+                }
+                val suggestedAmount = state.plan.suggestedDoseMl
+                SuggestedServingButton(
+                    amountMl = suggestedAmount,
+                    isAdding = state.isAdding,
+                    onClick = { addWaterWithFeedback(suggestedAmount) },
                 )
-                if (state.isAdding) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.height(22.dp),
-                        strokeWidth = 2.dp,
-                    )
-                }
-            }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                state.quickAmountsMl.forEach { amount ->
-                    Button(onClick = { onAddWater(amount) }) {
-                        Text(stringResource(R.string.add_water_amount, amount))
-                    }
-                }
             }
         }
-        EntriesCard(state)
-        ReminderCard(
-            state = state,
-            onSetEnabled = onSetRemindersEnabled,
-            onRequestPermission = onRequestNotificationPermission,
-            onDismissError = onDismissReminderError,
-        )
+    }
     }
 }
 
 @Composable
-private fun ReminderCard(
-    state: HomeUiState.Ready,
-    onSetEnabled: (Boolean) -> Unit,
-    onRequestPermission: () -> Unit,
-    onDismissError: () -> Unit,
+private fun SuggestedServingButton(
+    amountMl: Int,
+    isAdding: Boolean,
+    onClick: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.reminders_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
+    val amount = formattedAmountMl(amountMl)
+    val description = stringResource(R.string.home_add_suggested, amount)
+    Button(
+        onClick = onClick,
+        modifier = Modifier.semantics { contentDescription = description },
+    ) {
+        if (isAdding) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(24.dp),
+                color = MaterialTheme.colorScheme.onPrimary,
+                strokeWidth = 2.dp,
             )
-            Text(
-                text = stringResource(R.string.reminders_description),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        } else {
+            Icon(
+                imageVector = Icons.Filled.WaterDrop,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
             )
-            if (state.settings.notificationsEnabled) {
-                Text(
-                    text = stringResource(R.string.reminders_enabled),
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Medium,
-                )
-            } else if (!state.notificationPermissionGranted) {
-                Text(
-                    text = stringResource(R.string.reminders_permission_needed),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            state.reminderError?.let { error ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(
-                            when (error) {
-                                ReminderUiError.PermissionRequired -> R.string.reminders_permission_needed
-                                ReminderUiError.UpdateFailed -> R.string.reminders_update_failed
-                            },
-                        ),
-                        modifier = Modifier.weight(1f),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    TextButton(onClick = onDismissError) {
-                        Text(stringResource(R.string.dismiss))
-                    }
-                }
-            }
-            Button(
-                onClick = {
-                    when {
-                        state.settings.notificationsEnabled -> onSetEnabled(false)
-                        state.notificationPermissionGranted -> onSetEnabled(true)
-                        else -> onRequestPermission()
-                    }
-                },
-                enabled = !state.isUpdatingReminders,
-            ) {
-                if (state.isUpdatingReminders) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.height(20.dp),
-                        strokeWidth = 2.dp,
-                    )
-                } else {
-                    Text(
-                        stringResource(
-                            if (state.settings.notificationsEnabled) {
-                                R.string.reminders_disable
-                            } else {
-                                R.string.reminders_enable
-                            },
-                        ),
-                    )
-                }
-            }
         }
+        Spacer(modifier = Modifier.width(WaterSpacing.Medium))
+        Text(amount)
     }
 }
 
 @Composable
-private fun ProgressCard(state: HomeUiState.Ready) {
-    val percent = (state.progress * 100).roundToInt()
-    val progressDescription = stringResource(
-        R.string.progress_accessibility,
-        state.consumedTodayMl,
-        state.settings.dailyGoalMl,
+private fun HydrationProgress(state: HomeUiState.Ready) {
+    val animatedProgress by animateFloatAsState(
+        targetValue = state.visualProgress,
+        label = "daily hydration progress",
     )
-    Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    val consumed = formattedAmountMl(state.consumedTodayMl)
+    val goal = formattedAmountMl(state.settings.dailyGoalMl)
+    val percentText = formattedPercent(state.progress)
+    val progressDescription = stringResource(
+        R.string.progress_accessibility_complete,
+        consumed,
+        goal,
+        percentText,
+    )
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(WaterSpacing.Medium),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.78f)
+                .widthIn(max = 300.dp)
+                .aspectRatio(1f),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(stringResource(R.string.today_progress), style = MaterialTheme.typography.titleMedium)
-            Text(
-                text = stringResource(
-                    R.string.progress_amount,
-                    state.consumedTodayMl,
-                    state.settings.dailyGoalMl,
-                ),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = stringResource(R.string.progress_percent, percent),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.SemiBold,
-            )
-            LinearProgressIndicator(
-                progress = { state.visualProgress },
+            WaterCircularWavyProgressIndicator(
+                progress = { animatedProgress },
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .fillMaxSize()
                     .semantics {
                         contentDescription = progressDescription
                         progressBarRangeInfo = ProgressBarRangeInfo(
@@ -352,73 +310,40 @@ private fun ProgressCard(state: HomeUiState.Ready) {
                         )
                     },
             )
-            Text(
-                text = if (state.remainingMl > 0) {
-                    stringResource(R.string.progress_remaining, state.remainingMl)
-                } else {
-                    stringResource(R.string.progress_goal_reached, percent)
-                },
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ErrorCard(onDismissError: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = stringResource(R.string.add_water_failed),
-                modifier = Modifier.weight(1f),
-                color = MaterialTheme.colorScheme.error,
-            )
-            TextButton(onClick = onDismissError) { Text(stringResource(R.string.dismiss)) }
-        }
-    }
-}
-
-@Composable
-private fun EntriesCard(state: HomeUiState.Ready) {
-    Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.today_entries),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-            )
-            if (state.entries.isEmpty()) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(WaterSpacing.ExtraSmall),
+            ) {
+                AnimatedContent(targetState = consumed, label = "consumed amount") { amount ->
+                    Text(
+                        text = amount,
+                        style = MaterialTheme.typography.headlineLarge,
+                    )
+                }
                 Text(
-                    text = stringResource(R.string.no_entries_today),
+                    text = stringResource(R.string.progress_goal_formatted, goal),
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            } else {
-                state.entries.asReversed().forEachIndexed { index, entry ->
-                    if (index > 0) HorizontalDivider()
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(stringResource(R.string.entry_amount, entry.amountMl))
-                        Text(
-                            text = entry.consumedAt
-                                .atZone(state.zoneId)
-                                .format(DateTimeFormatter.ofPattern("HH:mm")),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
             }
         }
+        Text(
+            text = if (state.consumedTodayMl == 0L) {
+                stringResource(R.string.home_first_dose)
+            } else if (state.remainingMl > 0) {
+                stringResource(
+                    R.string.progress_remaining_formatted,
+                    formattedAmountMl(state.remainingMl),
+                )
+            } else {
+                stringResource(R.string.home_goal_reached)
+            },
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
+
 
 private fun previewState(
     consumedMl: Long,
@@ -470,18 +395,3 @@ private fun previewState(
 
 @Preview(name = "Goal exceeded", showBackground = true)
 @Composable private fun ExceededPreview() = WaterTheme { HomeScreen(previewState(2800)) }
-
-@Preview(name = "Reminders disabled", showBackground = true)
-@Composable private fun RemindersDisabledPreview() = WaterTheme {
-    HomeScreen(previewState(900, permissionGranted = true))
-}
-
-@Preview(name = "Reminders enabled", showBackground = true)
-@Composable private fun RemindersEnabledPreview() = WaterTheme {
-    HomeScreen(previewState(900, remindersEnabled = true, permissionGranted = true))
-}
-
-@Preview(name = "Reminder permission needed", showBackground = true)
-@Composable private fun ReminderPermissionPreview() = WaterTheme {
-    HomeScreen(previewState(900, permissionGranted = false))
-}

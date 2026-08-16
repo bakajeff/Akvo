@@ -16,16 +16,13 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,11 +45,16 @@ import com.probablyworks.Akvo.domain.model.HydrationPlan
 import com.probablyworks.Akvo.domain.model.HydrationReminder
 import com.probablyworks.Akvo.domain.repository.SettingsRepository
 import com.probablyworks.Akvo.domain.service.HydrationPlanningEngine
+import com.probablyworks.Akvo.ui.design.DailyGoalField
+import com.probablyworks.Akvo.ui.design.HydrationPlanSummary
+import com.probablyworks.Akvo.ui.design.RoutineFields
+import com.probablyworks.Akvo.ui.design.WaterFeedbackCard
+import com.probablyworks.Akvo.ui.design.WaterPrimaryButton
+import com.probablyworks.Akvo.ui.design.WaterSection
+import com.probablyworks.Akvo.ui.design.WaterSpacing
 import com.probablyworks.Akvo.ui.design.WaterTheme
 import com.probablyworks.Akvo.ui.design.WaterTimePickerDialog
-import com.probablyworks.Akvo.ui.onboarding.DailyGoalCard
-import com.probablyworks.Akvo.ui.onboarding.PlanPreview
-import com.probablyworks.Akvo.ui.onboarding.RoutineCard
+import com.probablyworks.Akvo.ui.design.WaterTopAppBar
 import java.time.Duration
 import java.time.LocalTime
 
@@ -104,7 +106,6 @@ fun SettingsRoute(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     state: SettingsUiState,
@@ -124,14 +125,7 @@ fun SettingsScreen(
         modifier = modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings_title)) },
-                navigationIcon = {
-                    TextButton(onClick = onBack) {
-                        Text(stringResource(R.string.settings_back))
-                    }
-                },
-            )
+            WaterTopAppBar(title = stringResource(R.string.settings_title), onBack = onBack)
         },
     ) { innerPadding ->
         when (state) {
@@ -218,24 +212,25 @@ private fun SettingsContent(
             end = 24.dp,
             bottom = contentPadding.calculateBottomPadding() + 28.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(WaterSpacing.Large),
     ) {
         item {
-            DailyGoalCard(
-                value = state.dailyGoalInput,
-                isError = state.validation == SettingsValidation.InvalidDailyGoal,
-                enabled = !state.isSaving,
-                onValueChanged = onDailyGoalChanged,
-            )
-        }
-        item {
-            RoutineCard(
-                start = state.routineStart,
-                end = state.routineEnd,
-                enabled = !state.isSaving,
-                onEditStart = onEditStart,
-                onEditEnd = onEditEnd,
-            )
+            WaterSection {
+                DailyGoalField(
+                    value = state.dailyGoalInput,
+                    isError = state.validation == SettingsValidation.InvalidDailyGoal,
+                    enabled = !state.isSaving,
+                    onValueChanged = onDailyGoalChanged,
+                )
+                HorizontalDivider()
+                RoutineFields(
+                    start = state.routineStart,
+                    end = state.routineEnd,
+                    enabled = !state.isSaving,
+                    onEditStart = onEditStart,
+                    onEditEnd = onEditEnd,
+                )
+            }
         }
         item {
             ReminderPreferenceCard(
@@ -251,7 +246,7 @@ private fun SettingsContent(
             item { SettingsFeedbackCard(feedback, onDismissFeedback) }
         }
         state.plan?.let { plan ->
-            item { PlanPreview(plan) }
+            item { HydrationPlanSummary(plan) }
         }
         if (state.hasUnsavedChanges) {
             item {
@@ -263,22 +258,12 @@ private fun SettingsContent(
             }
         }
         item {
-            Button(
+            WaterPrimaryButton(
+                text = stringResource(R.string.settings_save),
                 onClick = onSave,
-                enabled = !state.isSaving,
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(vertical = 16.dp),
-            ) {
-                if (state.isSaving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.padding(end = 12.dp),
-                        strokeWidth = 2.dp,
-                    )
-                    Text(stringResource(R.string.saving_settings))
-                } else {
-                    Text(stringResource(R.string.settings_save))
-                }
-            }
+                enabled = state.hasUnsavedChanges,
+                loading = state.isSaving,
+            )
         }
     }
 }
@@ -290,9 +275,9 @@ private fun ReminderPreferenceCard(
     onEnabledChanged: (Boolean) -> Unit,
 ) {
     val description = stringResource(R.string.settings_reminders_switch_description)
-    Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
+    WaterSection {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(20.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -323,7 +308,7 @@ private fun SettingsValidationCard(validation: SettingsValidation) {
         SettingsValidation.InvalidDailyGoal -> stringResource(R.string.validation_invalid_goal)
         SettingsValidation.InvalidRoutine -> stringResource(R.string.validation_invalid_routine)
     }
-    MessageCard(text = text, isError = true)
+    WaterFeedbackCard(message = text)
 }
 
 @Composable
@@ -338,42 +323,11 @@ private fun SettingsFeedbackCard(
         SettingsFeedback.NotificationPermissionRequired ->
             stringResource(R.string.settings_permission_required)
     }
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (feedback == SettingsFeedback.Saved) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.errorContainer
-            },
-        ),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(text = text, modifier = Modifier.weight(1f))
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.dismiss))
-            }
-        }
-    }
-}
-
-@Composable
-private fun MessageCard(text: String, isError: Boolean) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isError) {
-                MaterialTheme.colorScheme.errorContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant
-            },
-        ),
-    ) {
-        Text(text = text, modifier = Modifier.padding(16.dp))
-    }
+    WaterFeedbackCard(
+        message = text,
+        isError = feedback != SettingsFeedback.Saved,
+        onDismiss = onDismiss,
+    )
 }
 
 @Composable
@@ -450,4 +404,9 @@ private val PreviewPlan = HydrationPlan(
 @Preview(name = "Reminders disabled", showBackground = true)
 @Composable private fun RemindersDisabledSettingsPreview() = WaterTheme {
     SettingsScreen(previewState(reminders = false))
+}
+
+@Preview(name = "Settings dark", showBackground = true)
+@Composable private fun DarkSettingsPreview() = WaterTheme(darkTheme = true) {
+    SettingsScreen(previewState(goal = "2600", unsaved = true))
 }

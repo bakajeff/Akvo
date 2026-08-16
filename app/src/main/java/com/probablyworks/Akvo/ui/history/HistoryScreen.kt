@@ -15,24 +15,24 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -41,7 +41,15 @@ import com.probablyworks.Akvo.domain.model.HydrationEntry
 import com.probablyworks.Akvo.domain.repository.HydrationRepository
 import com.probablyworks.Akvo.domain.service.Clock
 import com.probablyworks.Akvo.domain.service.TimeZoneProvider
+import com.probablyworks.Akvo.ui.design.WaterEmptyState
+import com.probablyworks.Akvo.ui.design.WaterFeedbackCard
+import com.probablyworks.Akvo.ui.design.WaterIconAction
+import com.probablyworks.Akvo.ui.design.WaterSpacing
 import com.probablyworks.Akvo.ui.design.WaterTheme
+import com.probablyworks.Akvo.ui.design.WaterTopAppBar
+import com.probablyworks.Akvo.ui.design.formattedAmountMl
+import com.probablyworks.Akvo.ui.design.formattedTime
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -74,7 +82,6 @@ fun HistoryRoute(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
     state: HistoryUiState,
@@ -91,14 +98,7 @@ fun HistoryScreen(
         modifier = modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.history_title)) },
-                navigationIcon = {
-                    TextButton(onClick = onBack) {
-                        Text(stringResource(R.string.history_back))
-                    }
-                },
-            )
+            WaterTopAppBar(title = stringResource(R.string.history_title), onBack = onBack)
         },
     ) { innerPadding ->
         when (state) {
@@ -121,15 +121,24 @@ fun HistoryScreen(
 
     val readyState = state as? HistoryUiState.Ready
     readyState?.pendingDelete?.let { entry ->
+        val haptics = LocalHapticFeedback.current
         AlertDialog(
             onDismissRequest = onDismissDelete,
             title = { Text(stringResource(R.string.history_delete_title)) },
             text = {
-                Text(stringResource(R.string.history_delete_message, entry.amountMl))
+                Text(
+                    stringResource(
+                        R.string.history_delete_message_formatted,
+                        formattedAmountMl(entry.amountMl),
+                    ),
+                )
             },
             confirmButton = {
                 Button(
-                    onClick = onConfirmDelete,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        onConfirmDelete()
+                    },
                     enabled = !readyState.isDeleting,
                 ) {
                     Text(stringResource(R.string.history_delete_confirm))
@@ -164,7 +173,7 @@ private fun HistoryContent(
             end = 24.dp,
             bottom = contentPadding.calculateBottomPadding() + 28.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(WaterSpacing.Large),
     ) {
         item {
             DateSelector(state, onPreviousDay, onNextDay)
@@ -173,10 +182,15 @@ private fun HistoryContent(
             TotalCard(state.totalConsumedMl)
         }
         if (state.error != null) {
-            item { DeleteErrorCard(onDismissError) }
+            item { WaterFeedbackCard(stringResource(R.string.history_delete_failed), onDismiss = onDismissError) }
         }
         if (state.entries.isEmpty()) {
-            item { EmptyHistory() }
+            item {
+                WaterEmptyState(
+                    title = stringResource(R.string.history_empty_title),
+                    message = stringResource(R.string.history_empty_message),
+                )
+            }
         } else {
             item {
                 Text(
@@ -186,7 +200,12 @@ private fun HistoryContent(
                 )
             }
             items(state.entries, key = HydrationEntry::id) { entry ->
-                HistoryEntryRow(entry, state.zoneId, onDelete)
+                HistoryEntryRow(
+                    entry = entry,
+                    zoneId = state.zoneId,
+                    onDelete = onDelete,
+                    modifier = Modifier.animateItem(),
+                )
             }
         }
     }
@@ -199,22 +218,26 @@ private fun DateSelector(
     onNextDay: () -> Unit,
 ) {
     val locale = LocalConfiguration.current.locales[0]
-    val formatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-        .withLocale(locale)
+    val formatter = remember(locale) {
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
+    }
     val previousDayDescription = stringResource(R.string.history_previous_day_description)
     val nextDayDescription = stringResource(R.string.history_next_day_description)
-    Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            TextButton(
+            WaterIconAction(
+                icon = R.drawable.ic_chevron_left,
+                contentDescription = previousDayDescription,
                 onClick = onPreviousDay,
-                modifier = Modifier.semantics {
-                    contentDescription = previousDayDescription
-                },
-            ) { Text("‹", style = MaterialTheme.typography.headlineMedium) }
+            )
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = state.selectedDate.format(formatter),
@@ -229,20 +252,26 @@ private fun DateSelector(
                     )
                 }
             }
-            TextButton(
+            WaterIconAction(
+                icon = R.drawable.ic_chevron_right,
+                contentDescription = nextDayDescription,
                 onClick = onNextDay,
                 enabled = !state.isToday,
-                modifier = Modifier.semantics {
-                    contentDescription = nextDayDescription
-                },
-            ) { Text("›", style = MaterialTheme.typography.headlineMedium) }
+            )
         }
     }
 }
 
 @Composable
 private fun TotalCard(totalConsumedMl: Long) {
-    Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+    ) {
         Column(
             modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -253,8 +282,8 @@ private fun TotalCard(totalConsumedMl: Long) {
                 style = MaterialTheme.typography.labelLarge,
             )
             Text(
-                text = stringResource(R.string.history_total_amount, totalConsumedMl),
-                style = MaterialTheme.typography.headlineMedium,
+                text = formattedAmountMl(totalConsumedMl),
+                style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.Bold,
             )
         }
@@ -266,78 +295,36 @@ private fun HistoryEntryRow(
     entry: HydrationEntry,
     zoneId: ZoneId,
     onDelete: (UUID) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val locale = LocalConfiguration.current.locales[0]
-    val timeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-        .withLocale(locale)
-    val deleteDescription = stringResource(R.string.history_delete_description, entry.amountMl)
-    Column {
+    val deleteDescription = stringResource(
+        R.string.history_delete_description_formatted,
+        formattedAmountMl(entry.amountMl),
+    )
+    Column(modifier = modifier) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column {
                 Text(
-                    text = stringResource(R.string.history_entry_amount, entry.amountMl),
+                    text = formattedAmountMl(entry.amountMl),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = entry.consumedAt.atZone(zoneId).format(timeFormatter),
+                    text = formattedTime(entry.consumedAt.atZone(zoneId).toLocalTime()),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Spacer(modifier = Modifier.weight(1f))
-            TextButton(
+            WaterIconAction(
+                icon = R.drawable.ic_delete,
+                contentDescription = deleteDescription,
                 onClick = { onDelete(entry.id) },
-                modifier = Modifier.semantics {
-                    contentDescription = deleteDescription
-                },
-            ) {
-                Text(stringResource(R.string.history_delete_action))
-            }
+            )
         }
         HorizontalDivider()
-    }
-}
-
-@Composable
-private fun EmptyHistory() {
-    Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.history_empty_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                text = stringResource(R.string.history_empty_message),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun DeleteErrorCard(onDismissError: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.history_delete_failed),
-                modifier = Modifier.weight(1f),
-                color = MaterialTheme.colorScheme.error,
-            )
-            TextButton(onClick = onDismissError) {
-                Text(stringResource(R.string.dismiss))
-            }
-        }
     }
 }
 
@@ -363,6 +350,10 @@ private val PreviewEntries = listOf(
     HydrationEntry(UUID(0, 1), 300, Instant.parse("2026-08-15T10:35:00Z")),
 )
 
+private val PreviousDayPreviewEntries = PreviewEntries.map {
+    it.copy(consumedAt = it.consumedAt.minusSeconds(Duration.ofDays(1).seconds))
+}
+
 @Preview(name = "History with entries", showBackground = true)
 @Composable private fun HistoryEntriesPreview() = WaterTheme {
     HistoryScreen(previewState(PreviewEntries))
@@ -387,9 +378,15 @@ private val PreviewEntries = listOf(
 @Composable private fun PastHistoryPreview() = WaterTheme {
     HistoryScreen(
         previewState(
-            PreviewEntries,
+            PreviousDayPreviewEntries,
             selectedDate = LocalDate.of(2026, 8, 14),
             isToday = false,
         ),
     )
+}
+
+
+@Preview(name = "History dark", showBackground = true)
+@Composable private fun DarkHistoryPreview() = WaterTheme(darkTheme = true) {
+    HistoryScreen(previewState(PreviewEntries))
 }

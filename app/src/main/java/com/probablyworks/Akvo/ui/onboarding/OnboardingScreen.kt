@@ -3,25 +3,16 @@ package com.probablyworks.Akvo.ui.onboarding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,13 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,11 +33,17 @@ import com.probablyworks.Akvo.domain.model.HydrationPlan
 import com.probablyworks.Akvo.domain.model.HydrationReminder
 import com.probablyworks.Akvo.domain.repository.SettingsRepository
 import com.probablyworks.Akvo.domain.service.HydrationPlanningEngine
+import com.probablyworks.Akvo.ui.design.DailyGoalField
+import com.probablyworks.Akvo.ui.design.HydrationPlanSummary
+import com.probablyworks.Akvo.ui.design.RoutineFields
+import com.probablyworks.Akvo.ui.design.WaterFeedbackCard
+import com.probablyworks.Akvo.ui.design.WaterPrimaryButton
+import com.probablyworks.Akvo.ui.design.WaterSection
+import com.probablyworks.Akvo.ui.design.WaterSpacing
 import com.probablyworks.Akvo.ui.design.WaterTheme
 import com.probablyworks.Akvo.ui.design.WaterTimePickerDialog
 import java.time.Duration
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
 
 @Composable
 fun OnboardingRoute(
@@ -101,60 +93,55 @@ fun OnboardingScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(WaterSpacing.ExtraLarge),
         ) {
             item {
                 Header()
             }
             item {
-                DailyGoalCard(
-                    value = state.dailyGoalInput,
-                    isError = state.validationMessage == OnboardingValidationMessage.InvalidDailyGoal,
-                    enabled = !state.isSaving,
-                    onValueChanged = onDailyGoalChanged,
-                )
+                WaterSection {
+                    DailyGoalField(
+                        value = state.dailyGoalInput,
+                        isError = state.validationMessage == OnboardingValidationMessage.InvalidDailyGoal,
+                        enabled = !state.isSaving,
+                        onValueChanged = onDailyGoalChanged,
+                    )
+                }
             }
             item {
-                RoutineCard(
-                    start = state.routineStart,
-                    end = state.routineEnd,
-                    enabled = !state.isSaving,
-                    onEditStart = { timeFieldBeingEdited = TimeField.Start },
-                    onEditEnd = { timeFieldBeingEdited = TimeField.End },
-                )
+                WaterSection {
+                    RoutineFields(
+                        start = state.routineStart,
+                        end = state.routineEnd,
+                        enabled = !state.isSaving,
+                        onEditStart = { timeFieldBeingEdited = TimeField.Start },
+                        onEditEnd = { timeFieldBeingEdited = TimeField.End },
+                    )
+                }
             }
             state.validationMessage?.let { validation ->
                 item {
-                    ValidationCard(message = validation)
+                    WaterFeedbackCard(message = validationText(validation))
                 }
             }
             item {
-                Button(
+                WaterPrimaryButton(
+                    text = stringResource(R.string.generate_plan),
                     onClick = onGeneratePlan,
                     enabled = !state.isSaving,
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(vertical = 16.dp),
-                ) {
-                    Text(text = stringResource(R.string.generate_plan))
-                }
+                )
             }
             state.plan?.let { plan ->
                 item {
-                    PlanPreview(plan = plan)
+                    HydrationPlanSummary(plan = plan)
                 }
                 item {
-                    Button(
+                    WaterPrimaryButton(
+                        text = stringResource(R.string.confirm_plan),
                         onClick = onConfirmPlan,
                         enabled = !state.isSaving,
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(vertical = 16.dp),
-                    ) {
-                        Text(
-                            text = stringResource(
-                                if (state.isSaving) R.string.saving_settings else R.string.confirm_plan,
-                            ),
-                        )
-                    }
+                        loading = state.isSaving,
+                    )
                 }
             }
         }
@@ -189,185 +176,6 @@ private fun Header() {
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-@Composable
-internal fun DailyGoalCard(
-    value: String,
-    isError: Boolean,
-    enabled: Boolean,
-    onValueChanged: (String) -> Unit,
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-    ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.daily_goal_section_title),
-                style = MaterialTheme.typography.titleLarge,
-            )
-            OutlinedTextField(
-                value = value,
-                onValueChange = onValueChanged,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(text = stringResource(R.string.daily_goal_label)) },
-                suffix = { Text(text = stringResource(R.string.daily_goal_suffix)) },
-                enabled = enabled,
-                isError = isError,
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number,
-                    imeAction = ImeAction.Done,
-                ),
-            )
-            Text(
-                text = stringResource(R.string.daily_goal_support),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-internal fun RoutineCard(
-    start: LocalTime,
-    end: LocalTime,
-    enabled: Boolean,
-    onEditStart: () -> Unit,
-    onEditEnd: () -> Unit,
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-    ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.routine_section_title),
-                style = MaterialTheme.typography.titleLarge,
-            )
-            TimeButton(
-                label = stringResource(R.string.routine_start),
-                time = start,
-                enabled = enabled,
-                onClick = onEditStart,
-            )
-            TimeButton(
-                label = stringResource(R.string.routine_end),
-                time = end,
-                enabled = enabled,
-                onClick = onEditEnd,
-            )
-        }
-    }
-}
-
-@Composable
-private fun TimeButton(
-    label: String,
-    time: LocalTime,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val formattedTime = time.format(TimeFormatter)
-    val timeDescription = stringResource(R.string.time_value_description, label, formattedTime)
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics { contentDescription = timeDescription },
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = label,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Text(
-                text = formattedTime,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ValidationCard(message: OnboardingValidationMessage) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        ),
-    ) {
-        Text(
-            text = validationText(message),
-            modifier = Modifier.padding(16.dp),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    }
-}
-
-@Composable
-internal fun PlanPreview(plan: HydrationPlan) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ),
-    ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Text(
-                text = stringResource(R.string.suggested_plan_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = stringResource(R.string.suggested_dose, plan.suggestedDoseMl),
-                style = MaterialTheme.typography.headlineSmall,
-            )
-            Text(
-                text = pluralStringResource(R.plurals.dose_count, plan.doseCount, plan.doseCount),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Text(
-                text = intervalText(plan.interval),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            plan.reminders.forEachIndexed { index, reminder ->
-                if (index > 0) HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = reminder.time.format(TimeFormatter),
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Text(
-                        text = stringResource(R.string.reminder_amount, reminder.amountMl),
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -407,22 +215,7 @@ private fun validationText(message: OnboardingValidationMessage): String = when 
     OnboardingValidationMessage.SaveFailed -> stringResource(R.string.validation_save_failed)
 }
 
-@Composable
-private fun intervalText(interval: Duration): String {
-    val totalMinutes = interval.toMinutes()
-    val hours = totalMinutes / 60
-    val minutes = totalMinutes % 60
-    return when {
-        hours > 0 && minutes > 0 -> stringResource(R.string.interval_hours_minutes, hours, minutes)
-        hours > 0 -> stringResource(R.string.interval_hours, hours)
-        totalMinutes == 0L -> stringResource(R.string.interval_less_than_minute)
-        else -> stringResource(R.string.interval_minutes, totalMinutes)
-    }
-}
-
 private enum class TimeField { Start, End }
-
-private val TimeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 @Preview(name = "Initial form", showBackground = true)
 @Composable
@@ -513,6 +306,21 @@ private fun CompletedOnboardingPreview() {
     WaterTheme {
         OnboardingScreen(
             state = OnboardingUiState(isCompleted = true),
+            onDailyGoalChanged = {},
+            onRoutineStartChanged = {},
+            onRoutineEndChanged = {},
+            onGeneratePlan = {},
+            onConfirmPlan = {},
+        )
+    }
+}
+
+@Preview(name = "Onboarding dark", showBackground = true)
+@Composable
+private fun DarkOnboardingPreview() {
+    WaterTheme(darkTheme = true) {
+        OnboardingScreen(
+            state = OnboardingUiState(dailyGoalInput = "2400", plan = previewPlan()),
             onDailyGoalChanged = {},
             onRoutineStartChanged = {},
             onRoutineEndChanged = {},
