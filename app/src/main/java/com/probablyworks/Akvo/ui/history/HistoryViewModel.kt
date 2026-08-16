@@ -68,6 +68,11 @@ class HistoryViewModel(
         clearTransientState()
     }
 
+    fun onDateSelected(date: LocalDate) {
+        selectedDate.value = date.coerceAtMost(currentDate())
+        clearTransientState()
+    }
+
     fun requestDelete(id: UUID) {
         val entry = (uiState.value as? HistoryUiState.Ready)
             ?.entries
